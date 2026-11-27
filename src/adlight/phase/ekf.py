@@ -1,0 +1,212 @@
+"""质量门控的扩展卡尔曼滤波（gated EKF）相位估计器。
+
+状态向量 x = [θ, A, B]ᵀ，其中 θ 为 **acrophase（峰相位，钟表小时）**，
+A 为振幅，B 为基线（mesor）。观测方程在时刻 t 为
+
+    z(t) = B + A·cos(2π·(t − θ)/24) + v,   v ~ N(0, R/λ)
+
+θ 的转移为慢漂移：
+
+    θ(k+1) = θ(k) + ω_θ
+
+与报告 3.3 节的累计相位角写法等价：若令 φ(t) = 2π(t − θ)/24，则
+φ(k+1) = φ(k) + (2π/24)·Δt + ω_φ，两种参数化只差一个坐标变换；这里直接
+以 acrophase 为状态，省去每步的角度折算，也让输出与 cosinor 的 acrophase
+可直接比较。
+
+单通道标量观测无法同时辨识 θ、A、B。因此 A、B 由 7–14 天基线先验固定
+（初始方差取极小、过程噪声取极小），逐日只更新 θ；这也是报告中
+「cosinor 只做基线与对照、最终相位由滤波给出」的实现方式。
+
+观测权重 λ 来自 :mod:`adlight.quality`：R_eff = R/λ；λ = 0（D 级）时跳过更新。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import erf, sqrt
+
+import numpy as np
+
+TWO_PI = 2.0 * np.pi
+DEFAULT_PERIOD_H = 24.0
+#: 相位方差下限（hour²），避免数值上把 P 压到 0
+MIN_PHASE_VAR = 1e-6
+
+
+def wrap_hours(hours: np.ndarray | float, period: float = DEFAULT_PERIOD_H) -> np.ndarray:
+    """把小时值折回 [0, period)。"""
+    return np.mod(hours, period)
+
+
+@dataclass
+class GatedEKF:
+    """三状态门控 EKF（acrophase 参数化）。
+
+    Parameters
+    ----------
+    theta0 : 初始 acrophase（小时，[0, 24)）
+    amp0, base0 : 基线先验给出的振幅与基线
+    period_h : 节律周期（小时）
+    q_theta : acrophase 漂移的过程噪声（小时/√h）
+    q_amp, q_base : 振幅与基线的过程噪声，默认极小（视为常量）
+    r_obs : 观测噪声方差
+    p0 : 初始协方差；标量或 (θ, A, B) 三元组
+    """
+
+    theta0: float = 0.0
+    amp0: float = 1.0
+    base0: float = 0.0
+    period_h: float = DEFAULT_PERIOD_H
+    q_theta: float = 0.01
+    q_amp: float = 1e-5
+    q_base: float = 1e-5
+    r_obs: float = 0.05
+    p0: float | tuple[float, float, float] = (0.25, 1e-6, 1e-6)
+
+    def __post_init__(self) -> None:
+        self.x = np.array([float(np.mod(self.theta0, self.period_h)), self.amp0, self.base0], dtype=float)
+        diag = np.broadcast_to(np.asarray(self.p0, dtype=float), (3,)).copy()
+        self.P = np.diag(diag).astype(float)
+        self.Q_unit = np.diag([self.q_theta**2, self.q_amp**2, self.q_base**2]).astype(float)
+
+    # ------------------------------------------------------------------ 预测
+    def predict(self, dt_hours: float) -> None:
+        """推进 dt 小时：acrophase 只做慢漂移，不确定度随时长增长。"""
+        if dt_hours < 0:
+            raise ValueError("dt_hours 必须非负")
+        dt = float(dt_hours)
+        self.x[0] = float(np.mod(self.x[0], self.period_h))
+        self.P = self.P + self.Q_unit * max(dt, 1e-6)
+
+    # ------------------------------------------------------------------ 更新
+    def update(self, z: float, lam: float, t_hours: float) -> None:
+        """以 t_hours 时刻的观测 z 与观测权重 λ 更新；λ = 0 时跳过。"""
+        lam = float(np.clip(lam, 0.0, 1.0))
+        if lam <= 0.0:
+            return
+
+        theta, amp, base = self.x
+        ang = TWO_PI * (t_hours - theta) / self.period_h
+        h = np.array([amp * TWO_PI / self.period_h * np.sin(ang), np.cos(ang), 1.0], dtype=float)
+        r_eff = self.r_obs / lam
+
+        s = float(h @ self.P @ h) + r_eff
+        k = (self.P @ h) / s
+        innovation = float(z) - (base + amp * np.cos(ang))
+
+        self.x = self.x + k * innovation
+        self.x[0] = float(np.mod(self.x[0], self.period_h))
+        # Joseph 形式，保持协方差对称正定
+        i_kh = np.eye(3) - np.outer(k, h)
+        self.P = i_kh @ self.P @ i_kh.T + r_eff * np.outer(k, k)
+        self.P = 0.5 * (self.P + self.P.T)
+        self.P[0, 0] = max(self.P[0, 0], MIN_PHASE_VAR)
+
+    # ------------------------------------------------------------------ 读取
+    @property
+    def phase_hours(self) -> float:
+        """当前 acrophase 估计（小时）。"""
+        return float(np.mod(self.x[0], self.period_h))
+
+    @property
+    def phase_std_hours(self) -> float:
+        """acrophase 标准差（小时）。"""
+        return float(np.sqrt(max(self.P[0, 0], 0.0)))
+
+    @property
+    def amplitude(self) -> float:
+        return float(abs(self.x[1]))
+
+    @property
+    def mesor(self) -> float:
+        return float(self.x[2])
+
+    def confidence_interval(self, level: float = 0.90) -> tuple[float, float]:
+        """acrophase 的高斯近似置信区间（小时，可能跨界，按圆周处理）。"""
+        lo_z, hi_z = 0.0, 4.0
+        for _ in range(60):
+            mid = 0.5 * (lo_z + hi_z)
+            if erf(mid / sqrt(2.0)) < level:
+                lo_z = mid
+            else:
+                hi_z = mid
+        z_crit = 0.5 * (lo_z + hi_z)
+
+        c = self.phase_hours
+        sd = max(self.phase_std_hours, 1e-6)
+        return (c - z_crit * sd) % self.period_h, (c + z_crit * sd) % self.period_h
+
+
+def init_from_cosinor(t_hours: np.ndarray, z: np.ndarray) -> dict[str, float]:
+    """用 cosinor 拟合给出 EKF 的 (θ0, A0, B0) 先验。"""
+    from .cosinor import cosinor
+
+    fit = cosinor(np.asarray(t_hours, float), np.asarray(z, float))
+    return {
+        "theta0": float(fit.acrophase % DEFAULT_PERIOD_H),
+        "amp0": float(max(fit.amplitude, 1e-6)),
+        "base0": float(fit.mesor),
+    }
+
+
+def run_gated_ekf(
+    t_hours: np.ndarray,
+    z: np.ndarray,
+    lam: np.ndarray | float,
+    theta0_hours: float = 0.0,
+    **ekf_kwargs,
+) -> dict[str, np.ndarray]:
+    """在一段（可含缺失）序列上顺序运行门控 EKF。
+
+    Parameters
+    ----------
+    t_hours : 采样时刻（小时，单调递增，可跨日）
+    z       : 观测，NaN 表示缺失并跳过更新
+    lam     : 观测权重，标量或与 t 等长
+
+    返回
+    ----
+    dict，含 ``phase_hours``、``phase_sd_hours``、``ci_low``、``ci_high``、
+    ``amplitude``、``mesor``、``weight`` 七个等长数组。
+    """
+    t = np.asarray(t_hours, dtype=float)
+    z = np.asarray(z, dtype=float)
+    if t.shape != z.shape:
+        raise ValueError("t_hours 与 z 长度必须一致")
+    if np.ndim(lam) == 0:
+        lam_arr = np.full(t.shape, float(lam))
+    else:
+        lam_arr = np.broadcast_to(np.asarray(lam, dtype=float), t.shape)
+
+    ekf_kwargs.setdefault("theta0", float(theta0_hours))
+    ekf = GatedEKF(**ekf_kwargs)
+
+    n = t.size
+    out = {
+        "phase_hours": np.empty(n),
+        "phase_sd_hours": np.empty(n),
+        "amplitude": np.empty(n),
+        "mesor": np.empty(n),
+        "ci_low": np.empty(n),
+        "ci_high": np.empty(n),
+        "weight": np.asarray(lam_arr, dtype=float).copy(),
+    }
+
+    prev_t = t[0]
+    for i in range(n):
+        dt = float(t[i] - prev_t)
+        if dt > 0:
+            ekf.predict(dt)
+            prev_t = t[i]
+        if np.isfinite(z[i]):
+            ekf.update(z[i], float(lam_arr[i]), float(t[i]))
+
+        out["phase_hours"][i] = ekf.phase_hours
+        out["phase_sd_hours"][i] = ekf.phase_std_hours
+        out["amplitude"][i] = ekf.amplitude
+        out["mesor"][i] = ekf.mesor
+        lo, hi = ekf.confidence_interval(0.90)
+        out["ci_low"][i], out["ci_high"][i] = lo, hi
+
+    return out
