@@ -1,4 +1,14 @@
-"""决策子包：PRC 状态机与光疗处方。"""
+"""决策层：清洗、基线、分型、处方生成。
+
+对应中期汇报 3.3–3.6 节。两套 PRC 实现并存，用途不同：
+
+- :mod:`adlight.decision.prc`        工程占位模型（正弦两叶）+ S0–S9 状态机，
+                                     供既有仿真脚本使用，接口保持稳定
+- :mod:`adlight.decision.prc_model`  双高斯叠加 + 剂量饱和的 PRC（Khalsa/Zeitzer），
+                                     以 CBTmin 为原点，供给光点反解使用
+
+给光点由 :mod:`adlight.decision.planner` 在 ``prc_model`` 上反解得到。
+"""
 
 from .prc import (
     MAX_DAILY_SHIFT_MIN,
@@ -9,6 +19,8 @@ from .prc import (
     expected_shift_minutes,
     light_window,
 )
+from . import prc_model
+from .planner import NightContext, Plan, bias_sensitivity, build_plan, target_shift
 
 __all__ = [
     "PRCStateMachine",
@@ -18,4 +30,10 @@ __all__ = [
     "light_window",
     "apply_safety_limits",
     "MAX_DAILY_SHIFT_MIN",
+    "prc_model",
+    "NightContext",
+    "Plan",
+    "build_plan",
+    "target_shift",
+    "bias_sensitivity",
 ]

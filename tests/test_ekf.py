@@ -10,8 +10,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from adlight.phase import init_from_cosinor  # noqa: E402
-from adlight.phase.ekf import GatedEKF, run_gated_ekf  # noqa: E402
+from adlight.sensing.phase import init_from_cosinor  # noqa: E402
+from adlight.sensing.phase.ekf import GatedEKF, run_gated_ekf  # noqa: E402
 from adlight.metrics import circular_mae  # noqa: E402
 
 

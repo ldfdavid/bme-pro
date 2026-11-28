@@ -10,8 +10,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from adlight.phase import cosinor, wrap_hours  # noqa: E402
-from adlight.phase.cosinor import bootstrap_acrophase_ci, circular_diff, circular_mean  # noqa: E402
+from adlight.sensing.phase import cosinor, wrap_hours  # noqa: E402
+from adlight.sensing.phase.cosinor import bootstrap_acrophase_ci, circular_diff, circular_mean  # noqa: E402
 
 
 def make_signal(acrophase=15.5, amplitude=0.8, mesor=0.4, noise=0.0, n=24 * 14, seed=0):

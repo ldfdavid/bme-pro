@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adlight"
+version = "0.2.0"
+description = "面向 AD 患者昼夜节律的准闭环光疗决策工具箱（相位估计、给光点反解、验证）"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary (course project)" }
+authors = [{ name = "BME1101 团队" }]
+
+# 核心算法只用标准库：sensing.anchors / decision.prc_model / decision.planner / validation.error_budget
+dependencies = []
+
+[project.optional-dependencies]
+data = ["pandas>=2.0", "numpy>=1.24"]
+plot = ["matplotlib>=3.7", "numpy>=1.24"]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+adlight = "adlight.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["adlight*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

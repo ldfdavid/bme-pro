@@ -27,8 +27,9 @@ import matplotlib.pyplot as plt
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from adlight import metrics, quality, simulate  # noqa: E402
-from adlight.phase import cosinor, init_from_cosinor, run_gated_ekf  # noqa: E402
+from adlight import quality, simulate
+from adlight.validation import metrics  # noqa: E402
+from adlight.sensing.phase import cosinor, init_from_cosinor, run_gated_ekf  # noqa: E402
 
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "Arial"]
 plt.rcParams["axes.unicode_minus"] = False

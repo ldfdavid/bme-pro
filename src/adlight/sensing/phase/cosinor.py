@@ -25,9 +25,15 @@ def wrap_hours(delta: np.ndarray | float, period: float = 24.0) -> np.ndarray:
 
 
 def circular_mean(hours: np.ndarray, period: float = 24.0) -> float:
-    """小时值的圆周平均（处理跨零点相位）。"""
+    """小时值的圆周平均（处理跨零点相位）。
+
+    注意浮点吸附：当两个相位对称分布在 0 两侧（如 23.5 与 0.5）时，
+    平均方向应为 0，但 atan2 可能返回 -1e-16，取模后变成 period−ε。
+    这里把落在 period 附近的值吸附到 0，否则跨零点平均会返回 24.0 而非 0.0。
+    """
     ang = TWO_PI * np.asarray(hours, dtype=float) / period
-    return float((np.arctan2(np.mean(np.sin(ang)), np.mean(np.cos(ang))) * period / TWO_PI) % period)
+    val = float((np.arctan2(np.mean(np.sin(ang)), np.mean(np.cos(ang))) * period / TWO_PI) % period)
+    return 0.0 if period - val < 1e-9 else val
 
 
 def circular_diff(a: float, b: float, period: float = 24.0) -> float:

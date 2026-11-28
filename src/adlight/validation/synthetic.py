@@ -1,0 +1,141 @@
+"""合成数据：让整条管线在没有真实数据集时也能跑通。
+
+纪律（对应汇报 5.2 节与《数据字典》§5）
+--------------------------------------
+合成数据只作**管线与下限验证**，不得用于精度数字。所有论文里的精度结论
+必须来自真实数据；合成数据的作用是"证明代码会跑、约束会生效"。
+
+真值约定
+--------
+- 真值 CBTmin 由生成器给定（``true_cbtmin``）
+- 远端温度峰刻意放在 ``CBTmin − Δ1``、晨降放在 ``CBTmin + Δ2``，
+  即**假定 Δ1/Δ2 已标定**。真实数据里这一步的标定误差另议（ADR-0006）。
+- 行为锚点则故意保留固定换算的偏倚，用来演示「行为锚偏、温度锚准」
+"""
+
+from __future__ import annotations
+
+import math
+import random
+from dataclasses import dataclass, field
+
+from ..config import DEFAULT_CONFIG, AppConfig
+from ..sensing.anchors import SleepNight
+from ..sensing.thermal import Series
+
+
+@dataclass
+class Subject:
+    pid: str
+    nights: list[SleepNight]
+    bed_clock: float
+    true_cbtmin_clock: float
+    distal: Series = field(default_factory=list)
+    proximal: Series = field(default_factory=list)
+    steps: Series = field(default_factory=list)
+
+    @property
+    def mean_duration(self) -> float:
+        return sum(n.duration for n in self.nights) / len(self.nights)
+
+
+def make_subject(
+    *,
+    pid: str = "SYN-001",
+    nights: int = 7,
+    seed: int = 42,
+    bed_clock: float = 22.5,
+    duration: float = 7.5,
+    true_cbtmin_clock: float = 4.8,
+    sleep_efficiency: float = 0.88,
+    fragmentation: float = 0.35,
+    with_thermal: bool = True,
+    cfg: AppConfig = DEFAULT_CONFIG,
+) -> Subject:
+    """生成一个受试者的多夜记录。"""
+    rng = random.Random(seed)
+    ns: list[SleepNight] = []
+    for _ in range(nights):
+        bed = bed_clock + rng.gauss(0, 0.35)
+        wake = bed + duration + rng.gauss(0, 0.30)
+        ns.append(
+            SleepNight(
+                bed=bed % 24.0,
+                wake=wake,
+                sleep_efficiency=sleep_efficiency + rng.gauss(0, 0.02),
+                waso_min=40 + 80 * fragmentation + rng.gauss(0, 8),
+                awakenings=6 + 12 * fragmentation + rng.gauss(0, 2),
+            )
+        )
+
+    subj = Subject(
+        pid=pid,
+        nights=ns,
+        bed_clock=bed_clock,
+        true_cbtmin_clock=true_cbtmin_clock,
+    )
+    if with_thermal:
+        subj.distal, subj.proximal = _thermal_series(
+            bed_clock=bed_clock,
+            cbtmin_clock=true_cbtmin_clock,
+            cfg=cfg,
+            rng=rng,
+        )
+    subj.steps = _steps(bed_clock=bed_clock, duration=duration, rng=rng)
+    return subj
+
+
+def _thermal_series(
+    *,
+    bed_clock: float,
+    cbtmin_clock: float,
+    cfg: AppConfig,
+    rng: random.Random,
+    step: float = 1 / 6,
+) -> tuple[Series, Series]:
+    """以「自就寝起的小时」为横轴生成两路皮温。
+
+    远端用「夜间平台 + 晨降」的非对称波形（真实皮温不是正弦），
+    并在 CBTmin − Δ1 处加一个局部峰，使分支 A 的先验成立。
+    """
+    cbt = (cbtmin_clock - bed_clock) % 24.0  # CBTmin 在自就寝坐标系里的位置
+    t_peak = cbt - cfg.anchor.lag_peak
+    t_fall = cbt + cfg.anchor.lag_fall
+
+    distal: Series = []
+    proximal: Series = []
+    t = -6.0
+    while t <= 26.0:
+        # 平台：睡前上升、晨间骤降
+        rise = 1.0 / (1.0 + math.exp(-(t + 1.0) / 0.55))
+        fall = 1.0 / (1.0 + math.exp((t - t_fall) / 0.45))
+        plateau = 29.6 + 5.2 * rise * fall
+        bump = 0.32 * math.exp(-((t - t_peak) ** 2) / (2 * 0.7**2))
+        ambient = 0.45 * math.cos(2 * math.pi * t / 24.0 + 1.1)
+
+        td = plateau + bump + ambient + rng.gauss(0, 0.05)
+        tp = (
+            34.6
+            + 0.38 * math.cos(2 * math.pi * (t - (cbt + 12.0)) / 24.0)
+            + ambient
+            + rng.gauss(0, 0.025)
+        )
+        distal.append((t, td))
+        proximal.append((t, tp))
+        t += step
+    return distal, proximal
+
+
+def _steps(*, bed_clock: float, duration: float, rng: random.Random) -> Series:
+    """逐小时步数：日间高、夜间低，含个别尖峰（用于缺失/伪迹演示）。"""
+    out: Series = []
+    wake = bed_clock + duration
+    for h in range(24 * 12):
+        clock = h / 12.0
+        awake = not (bed_clock <= clock < wake % 24.0)
+        base = 120.0 if awake else 4.0
+        val = max(0.0, base + rng.gauss(0, 30))
+        if rng.random() < 0.02:
+            val *= 4  # 偶发尖峰
+        out.append((clock, val))
+    return out

@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..quality import QualityReport
+from ..sensing.quality import QualityReport
 
 TWO_PI = 2.0 * np.pi
 
