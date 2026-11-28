@@ -1,0 +1,33 @@
+# 分区 owner。
+# 语法：路径后跟 GitHub 用户名或团队。未填的用占位符，填上后即生效。
+# 详见 docs/00-report/team.md
+
+# 全仓库兜底
+*                                   @zly22080601ZLY
+
+# 感知层（成员 B：数据处理与算法仿真）
+/src/adlight/sensing/               @zly22080601ZLY
+/data/                              @zly22080601ZLY
+
+# 决策层（成员 A：系统设计）
+/src/adlight/decision/              @zly22080601ZLY
+/src/adlight/config.py              @zly22080601ZLY
+
+# 执行层 + 安全（成员 A）
+/src/adlight/execution/             @zly22080601ZLY
+/docs/40-safety/                    @zly22080601ZLY
+
+# 反馈层（成员 C：终端交互）
+/src/adlight/feedback/              @zly22080601ZLY
+
+# 验证与分析（成员 B）
+/src/adlight/validation/            @zly22080601ZLY
+/scripts/                           @zly22080601ZLY
+
+# UI（成员 C）
+/ui/                                @zly22080601ZLY
+/docs/50-ui/                        @zly22080601ZLY
+
+# 文档与文献（成员 D）
+/docs/10-literature/                @zly22080601ZLY
+/docs/00-report/                    @zly22080601ZLY

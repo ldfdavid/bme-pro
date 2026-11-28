@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>bme-pro · 照护者终端（原型）</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <div>
+      <h1>准闭环自适应光疗 · 照护者终端</h1>
+      <p class="sub" id="subtitle">加载中…</p>
+    </div>
+  </div>
+  <div class="badges" id="badges"></div>
+</header>
+
+<main>
+  <section class="hero" id="hero"></section>
+
+  <section class="card chart-card">
+    <div class="card-head">
+      <h2>相位反应曲线与今日时点</h2>
+      <p class="hint">横轴为钟点；蓝线为 PRC 预测相移（负=前移）。灰区为无治疗窗，浅蓝为 CBTmin 邻域禁光。</p>
+    </div>
+    <div id="chart" class="chart"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>相位锚点</h2>
+      <p class="hint">行为族与温度族跨族融合；单族估计不构成可靠性证据。</p>
+    </div>
+    <div id="anchors" class="anchors"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>偏倚敏感性</h2>
+      <p class="hint">若真实相位比估计值早/晚 b 小时，推荐时点会怎么变。这一栏才是这套系统的真实置信区间。</p>
+    </div>
+    <div id="bias" class="bias"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>误差预算</h2>
+      <p class="hint">随机误差可平均，系统偏倚不可平均；曲线"先降后平"，平台高度就是偏倚。</p>
+    </div>
+    <div id="budget" class="budget"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>约束与证据</h2>
+      <p class="hint">每条硬约束都在放行前逐条校验；不满足即"不给光"，不是异常分支。</p>
+    </div>
+    <div id="constraints" class="constraints"></div>
+  </section>
+</main>
+
+<footer>
+  <span id="footer-note">合成数据仅作管线与下限验证，不得用于精度数字。</span>
+</footer>
+
+<script src="sample_plan.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

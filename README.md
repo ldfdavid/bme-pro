@@ -1,41 +1,118 @@
-# adlight
+# bme-pro · adlight
 
-面向阿尔茨海默病（AD）患者昼夜节律干预的**光疗决策工具箱**：从可穿戴设备派生量出发，经过数据质量分级、相位估计、PRC 状态机，最终给出给光处方，并配套一套仿真与评估流程。
+面向阿尔茨海默病（AD）居家患者的**准闭环自适应光疗系统**。BME1101 项目仓库。
 
-## 目录结构
+- **被控对象**：昼夜节律
+- **控制量**：光的时点 / 照度 / 光谱 / 时长
+- **反馈量**：居家可测的相位（行为族 + 温度族锚点）
+- **本期闭环位置**：决策层内部（光 → 相移的实测闭环属下一阶段）
 
-| 路径 | 对应层次 | 作用 |
+本阶段产出是**可实现、可评审的决策规格**，不是临床疗效结论。
+
+```
+感知 sensing ──▶ 决策 decision ──▶ 执行 execution ──▶ 反馈 feedback
+  锚点/皮温        两道门/分型/PRC/反解      光参数/夜间门控      事件/依从性
+     └──────────────── 基线、权重、状态机 ◀──────────────┘
+```
+
+## 目录地图
+
+| 路径 | 层 | 作用 |
 |---|---|---|
-| `src/adlight/io.py` | 感知/数据层 | 设备派生量（活动、体温、心率等）的读入与时间对齐 |
-| `src/adlight/quality.py` | 数据层 | 数据质量分级与观测权重 λ |
-| `src/adlight/phase/` | 决策层 | `cosinor` 基线拟合与门控 EKF 相位估计 |
-| `src/adlight/decision/` | 决策/执行层 | PRC 状态机与光处方生成 |
-| `src/adlight/metrics.py` | 评估 | 相位误差、覆盖率、错误给光率、IS/IV/RA |
-| `src/adlight/simulate.py` | 仿真 | 带真相位的合成数据生成与缺失注入 |
-| `scripts/` | 入口 | 端到端仿真与缺失率扫描 |
-| `tests/` | 测试 | cosinor / EKF / 质量分级的单元测试 |
-| `figures/`、`outputs/` | 产物 | 脚本生成的图与汇总表 |
+| `src/adlight/sensing/` | 感知 | 锚点、双点皮温、cosinor/EKF、质量分级、数据读取 |
+| `src/adlight/decision/` | 决策 | 两道门、分型、PRC、给光点反解、状态机 |
+| `src/adlight/execution/` | 执行 | 光参数与夜间三级确认 |
+| `src/adlight/feedback/` | 反馈 | 事件、依从性、相移代理 |
+| `src/adlight/validation/` | 验证 | 指标、分层报告、误差预算、合成数据 |
+| `src/adlight/config.py` | — | **全部参数唯一真相源**（LIT / SET / CONS 三类来源） |
+| `ui/` | — | 照护者终端原型（零依赖，双击 `index.html`） |
+| `docs/` | — | 按报告章节 + 按层的双向索引，见 [`docs/index.md`](docs/index.md) |
+| `scripts/` | — | 入口：仿真、缺失率扫描、UI 导出、PRC 出图 |
 
-## 运行
+文档与报告章节的对应表在 [`docs/index.md`](docs/index.md)；架构决策记录在
+[`docs/90-adr/`](docs/90-adr/README.md)。
 
-```bash
-pip install numpy pandas matplotlib
-
-python scripts/run_simulation.py      # 14 天正常/AD 仿真，全链路跑通
-python scripts/sweep_missingness.py   # 缺失率扫描
-```
-
-产物：
-
-- `figures/fig1_24h_profiles.png` — 24 h 平均曲线（活动、体温、心率）
-- `figures/fig2_phase_tracking.png` — EKF 相位跟踪与 90% 置信区间
-- `figures/fig3_activity_heatmap.png` — 14 天活动热图与睡眠栅格
-- `figures/fig4_error_vs_missingness.png` — 误差随缺失率变化
-- `outputs/simulation_summary.csv` — 各受试者相位、振幅与 IS/IV/RA
-- `outputs/sweep_missingness.csv` — 缺失率扫描结果
-
-## 测试
+## 快速开始
 
 ```bash
-python -m pytest tests -q
+pip install -e ".[data,plot]"      # 可选：真实数据读取与旧脚本出图
+
+python -m adlight.cli plan --demo                    # 生成次日方案（合成数据）
+python -m adlight.cli plan --demo --no-thermal        # 对照：只用行为锚
+python scripts/export_ui.py && start ui/index.html    # 刷新 UI（或直接双击）
+python -m unittest discover -s tests -t tests         # 71 项测试
 ```
+
+Windows 建议先 `$env:PYTHONPATH="src"`；详见 [`docs/dev-env.md`](docs/dev-env.md)。
+
+## 一次决策长什么样
+
+```
+CBTmin    03:30  σ = 0.82 h  (fused)
+  行为锚  04:27  睡眠中点 2.22 h + (时长/2 − 2) = +2.23 h
+  温度锚  03:40  DPG 峰 4.17 h + Δ1 1.50 h
+  温度锚  03:30  DPG 晨降 6.50 h - Δ2 1.00 h
+今日给光  07:00 – 07:30（中点 07:15）
+  剂量    1.15 kEDI·h，30 min，2.3 kEDI
+  预测    Δφ̂ = -0.25 h（目标 -0.25 h）
+```
+
+注意行为锚与温度锚差约 1 h——这不是程序错误，而是两族的偏倚不同。
+两族差超过 1.5 h 时系统会判不一致并降权（`sensing.anchors.fuse`）。
+
+## 这个系统的可信度在哪里
+
+一句话：**随机误差可信，系统偏倚不可信；而处方正确性由偏倚决定。**
+
+```
+e(n) = sqrt(b² + σ²/n)        n → ∞ 时 e → b
+```
+
+- 偏倚小（b ≲ 0.7 h）时 3 夜即可把峰顶幅度损失压到 10% 以下
+- 偏倚大（b ≥ 1 h）时**任何夜数都达不到 10%**
+- 因此"≥7 夜才能定型"只在 b ≲ 1.7 h 时划算；b 未知时，任何"需要多少夜"的规定都是拍脑袋
+
+完整的 7×5 误差表和推导见 [`docs/30-validation/bias-vs-noise.md`](docs/30-validation/bias-vs-noise.md)。
+系统对这件事的处理方式不是"装作没有"，而是：
+
+- `planner.bias_sensitivity`：在 b ∈ [−3, +3] h 上扫一遍，处方不稳就弃权
+- UI 的"偏倚敏感性"面板：把这份处方对未标定偏倚的依赖直接摆出来
+- `validation/indicators.stratify`：按分型分层报指标，避免总体中位数稀释早醒型的失败
+
+## 两条实现线（别混）
+
+| 模块 | 用途 | 状态 |
+|---|---|---|
+| `decision/prc.py` | 正弦两叶工程占位 + S0–S9 状态机 | 服务既有仿真脚本，接口稳定 |
+| `decision/prc_model.py` | 双高斯 + 剂量饱和，以 CBTmin 为原点 | 给光点反解用，见 ADR-0002 |
+
+`decision/planner.py` 只依赖后者。
+
+## 数据
+
+真实数据（RESILIENT，73 人 ≥65 岁，设备侧派生量）**不入库**，只入库读取器与数据字典：
+[`data/README.md`](data/README.md)、[`data/dictionary/`](data/dictionary/README.md)。
+
+## 协作
+
+- `main` 保护，改动走 PR；层 owner 见 [`.github/CODEOWNERS`](.github/CODEOWNERS)
+- 一个 PR 只动一个层
+- 参数只改 `config.py`，并注明来源（LIT / SET / CONS）
+- 改行为必须同时改对应层文档
+
+## 不做什么
+
+- 不评价光疗临床疗效
+- 不替代实验室 DLMO 作为金标准
+- 不自研硬件（双点皮温、眼位剂量计为接入方向）
+- 不涉及中重度痴呆照护流程改造
+
+## 已知缺口
+
+1. PRC 参数（峰位、幅值、半饱和剂量）为设定值，无外部标定
+2. 行为锚与生理相位的偏倚未标定；温度锚的 Δ1/Δ2 待试点标定
+3. 温度链路只有合成数据验证，无真实皮温记录
+4. ICNIRP 限值的逐波长计算未实现
+5. 原始信号链、眼位剂量计未接入
+
+上述各项只提高观测质量、不改变决策架构。
