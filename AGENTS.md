@@ -60,6 +60,13 @@ BME1101 课程项目 `adlight`：面向 AD 居家患者的准闭环自适应光�
 层取值：`sensing` / `decision` / `execution` / `feedback` / `ui` / `validation` / `scripts` / `docs` / `chore`。
 示例：`decision: PRC 原点改为 CBTmin`；`docs: 补充 git 上手说明`。
 
+## PR 标题格式
+
+**PR 标题必须以「提交人」开头**，格式：`<成员代号>: <中文动词短语>`。
+
+成员代号取 `A` / `B` / `C` / `D`（对应 `docs/00-report/team.md`）。AI 代开 PR 时，
+成员代号是委托人的代号，不是 AI 自己。示例：`B: 修正时区排序`；`A: PRC 原点改为 CBTmin`。
+
 ## 不确定时怎么办
 
 - 跨层影响 → 停下问人，不要自作主张改别的层。
