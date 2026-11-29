@@ -35,15 +35,14 @@
 ## 快速开始
 
 ```bash
-pip install -e ".[data,plot]"      # 可选：真实数据读取与旧脚本出图
-
-python -m adlight.cli plan --demo                    # 生成次日方案（合成数据）
-python -m adlight.cli plan --demo --no-thermal        # 对照：只用行为锚
-python scripts/export_ui.py && start ui/index.html    # 刷新 UI（或直接双击）
-python -m unittest discover -s tests -t tests         # 71 项测试
+uv sync                                               # 首次：按 .python-version + uv.lock 建环境
+uv run python -m adlight.cli plan --demo               # 生成次日方案（合成数据）
+uv run python -m adlight.cli plan --demo --no-thermal  # 对照：只用行为锚
+uv run python scripts/export_ui.py                     # 刷新 UI（或直接双击 ui/index.html）
+uv run python -m unittest discover -s tests -t tests   # 71 项测试
 ```
 
-Windows 建议先 `$env:PYTHONPATH="src"`；详见 [`docs/dev-env.md`](docs/dev-env.md)。
+Mac / Windows 统一用 uv，详见 [`docs/dev-env.md`](docs/dev-env.md)。
 
 ## 一次决策长什么样
 
@@ -95,7 +94,8 @@ e(n) = sqrt(b² + σ²/n)        n → ∞ 时 e → b
 
 ## 协作
 
-- `main` 保护，改动走 PR；层 owner 见 [`.github/CODEOWNERS`](.github/CODEOWNERS)
+- 第一次用本仓库的成员，先看 [`CONTRIBUTING.md`](CONTRIBUTING.md)（怎么 clone、怎么开分支、怎么提 PR）
+- `main` 保护，改动走 PR；各目录 owner（谁改哪）见 [`docs/00-report/team.md`](docs/00-report/team.md)，审批人是 `.github/CODEOWNERS` 里的组长
 - 一个 PR 只动一个层
 - 参数只改 `config.py`，并注明来源（LIT / SET / CONS）
 - 改行为必须同时改对应层文档
