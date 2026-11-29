@@ -1,0 +1,140 @@
+# 协作者使用指南（怎么用这个仓库）
+
+> 给从未用过 Git/GitHub 的组员。照着「一、二」做一次（约 10 分钟），之后每次改代码只做「三、日常流程」。
+> 组长额外要做的事在「五」。让 AI 帮忙的人在「八」。
+
+## 〇、一句话流程
+
+**改代码 = 在自己分支改自己的层 → 跑测试 → 开 PR → 组长合并。** 永远不直接往 `main` 推。
+
+## 一、一次性准备（每人做一次）
+
+### 1. GitHub 账号
+- 没有就注册：<https://github.com/signup>
+- 把**用户名**发给组长，让组长把你加为 collaborator（私有仓库，不加进不来）。
+
+### 2. 装 Git
+- macOS：终端里 `xcode-select --install`（或 `brew install git`）
+- Windows：到 <https://git-scm.com/download/win> 下载安装，一路默认；装完用「Git Bash」做下面所有操作
+- 验证：`git --version`
+
+### 3. 装 uv
+- macOS：`brew install uv`（或 `curl -LsSf https://astral.sh/uv/install.sh | sh`）
+- Windows（PowerShell）：`powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`
+- 验证：`uv --version`
+
+### 4. 配身份
+```bash
+git config --global user.name "你的名字"
+git config --global user.email "你注册GitHub用的邮箱"
+```
+
+### 5. 配访问权限（二选一）
+
+**推荐：SSH key（配一次，以后不用输密码）**
+```bash
+ssh-keygen -t ed25519 -C "你的邮箱"   # 一路回车
+cat ~/.ssh/id_ed25519.pub            # 复制这行（ssh-ed25519 开头）
+```
+把复制的内容贴到 GitHub → 右上角头像 → Settings → SSH and GPG keys → New SSH key。
+
+**或：HTTPS + Personal Access Token（PAT）**
+GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic) →
+Generate new token，勾 `repo`，生成后复制保存；之后 clone 时把 token 当密码输入。
+
+## 二、首次拉取 + 建环境
+
+```bash
+git clone git@github.com:zly22080601ZLY/bme-pro.git   # 用 SSH
+# 或 HTTPS：git clone https://github.com/zly22080601ZLY/bme-pro.git
+cd bme-pro
+uv sync
+uv run python -m unittest discover -s tests -t tests   # 看到 71 tests OK 就对了
+```
+
+> 注意：把仓库 clone 到自己电脑的普通目录里，**不要放进网盘/Dropbox/OneDrive/坚果云同步目录**，会损坏 `.git`。
+
+### 放数据（重要）
+数据**不在 git 里**。从组长那里拿到数据后，把 73 个以 id 命名的文件夹放到：
+```
+data/Sleepmat_Watch_Data/<participant_id>/
+```
+git 会自动忽略它们，**不要** `git add` 数据。
+
+## 三、日常改代码（每次照做）
+
+只改**你自己那层**的文件（见「四」）。流程：
+
+```bash
+# 1) 先同步最新
+git switch main
+git pull --rebase
+
+# 2) 开自己的分支（名字带你的代号）
+git switch -c <你的代号>-<改什么>
+# 例：b-时区排序  c-界面配色  d-文献补充
+
+# 3) 改代码……只改自己层的文件
+
+# 4) 跑测试，必须全绿
+uv run python -m unittest discover -s tests -t tests
+
+# 5) 只 add 自己改的文件（不要 git add . ！）
+git add src/adlight/sensing/readers.py   # 换成你自己的文件
+git commit -m "sensing: 修正时区排序"     # 格式：<层>: <做了什么>
+
+# 6) 推分支
+git push -u origin <你的代号>-<改什么>
+```
+
+然后打开 GitHub 网页 → 本仓库 → 会看到「Compare & pull request」按钮 → 点它 →
+按模板**只勾一个层** → 填「改了什么」→ 提交，等组长审批。
+
+## 四、每人负责改哪些文件（别碰别人的）
+
+| 成员 | 角色 | 你负责的文件/目录 |
+|---|---|---|
+| A | 项目负责人 / 系统设计 | `src/adlight/config.py`、`src/adlight/decision/`、`src/adlight/execution/`、`docs/40-safety/` |
+| B | 数据处理与算法仿真 | `src/adlight/sensing/`、`src/adlight/validation/`、`scripts/` |
+| C | UI/UX 与前端原型 | `ui/`、`docs/50-ui/`、`src/adlight/feedback/` |
+| D | 文献调研与报告统筹 | `docs/10-literature/`、`docs/00-report/` |
+
+> 完整说明见 `docs/00-report/team.md`。**`config.py` 只有 A 能改**，其他人要改参数先找 A。
+
+## 五、组长额外要做的事
+
+1. Settings → Collaborators：加 3 个成员的账号。
+2. Settings → Branches → 给 `main` 加保护：Require a pull request before merging、
+   Require review from Code Owners、Restrict who can push to matching branches（仅组长）。
+3. 确认 `.github/CODEOWNERS` 里的用户名是你自己。
+4. 有人开 PR 后，在网页上审 → 通过就点 **Merge**（建议 Squash and merge）。
+
+## 六、收到意见要改 PR / 合并冲突（进阶）
+
+**改 PR**：还在自己分支上改 → `git add` → `git commit` → `git push`（同一个分支，PR 自动更新，不用重开）。
+
+**合并冲突**（改了和别人撞上的文件才遇到）：
+```bash
+git switch main && git pull --rebase
+git switch <你的分支> && git rebase main
+# 打开报冲突的文件，保留正确的部分
+git add .
+git rebase --continue
+git push --force-with-lease    # 只对自己的分支可以；永远不要对 main
+```
+
+## 七、常见报错速查
+
+| 报错 / 现象 | 原因 | 解法 |
+|---|---|---|
+| `fatal: could not read Username` | 没配 SSH / PAT | 见「一.5」 |
+| clone 时 404 | 私有仓库没加你 | 找组长加 collaborator |
+| `protected branch` | 在直接 push main | 走分支 + PR |
+| `ModuleNotFoundError: adlight` | 没建环境 / 用错解释器 | `uv sync`；命令用 `uv run` 开头 |
+| Windows 控制台中文乱码 | 编码 | PowerShell 里 `$env:PYTHONIOENCODING="utf-8"` |
+| 手滑 `git add .` 把数据加进去 | 误加数据 | 立即 `git reset`，不要 push，找组长 |
+
+## 八、给让 AI 帮忙的人
+
+让 AI 改代码时，先让它读仓库里的 `AGENTS.md`，并盯住三点：只改你的层、提交前跑
+`uv run python -m unittest discover -s tests -t tests`、不要 `git add .` 和不要碰 `config.py`。

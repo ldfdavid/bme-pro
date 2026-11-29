@@ -94,6 +94,7 @@ e(n) = sqrt(b² + σ²/n)        n → ∞ 时 e → b
 
 ## 协作
 
+- 第一次用本仓库的成员，先看 [`CONTRIBUTING.md`](CONTRIBUTING.md)（怎么 clone、怎么开分支、怎么提 PR）
 - `main` 保护，改动走 PR；层 owner 见 [`.github/CODEOWNERS`](.github/CODEOWNERS)
 - 一个 PR 只动一个层
 - 参数只改 `config.py`，并注明来源（LIT / SET / CONS）
