@@ -33,8 +33,10 @@ desktop.ini
 
 # ---- 数据：原始数据一律不入库 ----
 # 只保留说明与数据字典；RESILIENT 原始 CSV 体积大且涉及数据使用协议
-data/**
+# 注意：用 data/*（单层）而非 data/**，否则 data/dictionary/ 会被整目录忽略、无法再取反放行
+data/*
 !data/README.md
+!data/dictionary/
 !data/dictionary/**
 
 # ---- 报告中间稿 ----
