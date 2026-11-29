@@ -136,5 +136,6 @@ git push --force-with-lease    # 只对自己的分支可以；永远不要对 m
 
 ## 八、给让 AI 帮忙的人
 
-让 AI 改代码时，先让它读仓库里的 `AGENTS.md`，并盯住三点：只改你的层、提交前跑
-`uv run python -m unittest discover -s tests -t tests`、不要 `git add .` 和不要碰 `config.py`。
+让 AI 改代码时，先让它读仓库里的 `AGENTS.md`，并盯住四点：只改你的层、提交前跑
+`uv run python -m unittest discover -s tests -t tests`、不要 `git add .` 和不要碰 `config.py`、
+**不做破坏性提交**（不 force-push、不删历史、不 `reset --hard`、冲突不覆盖对方）。
