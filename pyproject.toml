@@ -7,17 +7,21 @@ name = "adlight"
 version = "0.2.0"
 description = "面向 AD 患者昼夜节律的准闭环光疗决策工具箱（相位估计、给光点反解、验证）"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12,<3.13"
 license = { text = "Proprietary (course project)" }
 authors = [{ name = "BME1101 团队" }]
 
 # 核心算法只用标准库：sensing.anchors / decision.prc_model / decision.planner / validation.error_budget
 dependencies = []
 
-[project.optional-dependencies]
+[dependency-groups]
 data = ["pandas>=2.0", "numpy>=1.24"]
 plot = ["matplotlib>=3.7", "numpy>=1.24"]
 dev = ["pytest>=7.4"]
+
+[tool.uv]
+# uv sync 默认装齐三组依赖，保证 Mac / Windows 建出的环境一致
+default-groups = ["dev", "data", "plot"]
 
 [project.scripts]
 adlight = "adlight.cli:main"

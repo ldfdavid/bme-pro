@@ -35,15 +35,14 @@
 ## 快速开始
 
 ```bash
-pip install -e ".[data,plot]"      # 可选：真实数据读取与旧脚本出图
-
-python -m adlight.cli plan --demo                    # 生成次日方案（合成数据）
-python -m adlight.cli plan --demo --no-thermal        # 对照：只用行为锚
-python scripts/export_ui.py && start ui/index.html    # 刷新 UI（或直接双击）
-python -m unittest discover -s tests -t tests         # 71 项测试
+uv sync                                               # 首次：按 .python-version + uv.lock 建环境
+uv run python -m adlight.cli plan --demo               # 生成次日方案（合成数据）
+uv run python -m adlight.cli plan --demo --no-thermal  # 对照：只用行为锚
+uv run python scripts/export_ui.py                     # 刷新 UI（或直接双击 ui/index.html）
+uv run python -m unittest discover -s tests -t tests   # 71 项测试
 ```
 
-Windows 建议先 `$env:PYTHONPATH="src"`；详见 [`docs/dev-env.md`](docs/dev-env.md)。
+Mac / Windows 统一用 uv，详见 [`docs/dev-env.md`](docs/dev-env.md)。
 
 ## 一次决策长什么样
 

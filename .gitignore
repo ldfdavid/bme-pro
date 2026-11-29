@@ -26,6 +26,11 @@ desktop.ini
 # 日志
 *.log
 
+# 密钥 / 环境变量（AI 生成代码时容易带出，默认挡掉）
+.env
+.env.*
+!.env.example
+
 # ---- 数据：原始数据一律不入库 ----
 # 只保留说明与数据字典；RESILIENT 原始 CSV 体积大且涉及数据使用协议
 data/**

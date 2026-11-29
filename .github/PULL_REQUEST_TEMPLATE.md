@@ -24,7 +24,7 @@
 
 ## 验证
 
-- [ ] `python -m unittest discover -s tests -t tests` 全绿
+- [ ] `uv run python -m unittest discover -s tests -t tests` 全绿
 - [ ] 新增/修改行为有对应测试
 - [ ] 对应层文档已更新（`docs/20-layers/**`）
 
