@@ -126,14 +126,18 @@ git shortlog -sn -e --all
 
 ## 四、每人负责改哪些文件（别碰别人的）
 
-| 成员 | 角色 | 你负责的文件/目录 |
-|---|---|---|
-| A | 项目负责人 / 系统设计 | `src/adlight/config.py`、`src/adlight/decision/`、`src/adlight/execution/`、`docs/40-safety/` |
-| B | 数据处理与算法仿真 | `src/adlight/sensing/`、`src/adlight/validation/`、`scripts/` |
-| C | UI/UX 与前端原型 | `ui/`、`docs/50-ui/`、`src/adlight/feedback/` |
-| D | 文献调研与报告统筹 | `docs/10-literature/`、`docs/00-report/` |
+**看文件所在目录，就知道是谁负责的**——完整清单见 [`docs/00-report/team.md`](docs/00-report/team.md)
+的「owner 速查」表，那是唯一真相源，这里只列一份精简版：
 
-> 完整说明见 `docs/00-report/team.md`。**`config.py` 只有 A 能改**，其他人要改参数先找 A。
+| 成员 | 你负责的文件/目录（精简） |
+|---|---|
+| A | `src/adlight/config.py`、`decision/`、`execution/`、`cli.py`、`docs/40-safety/`、`docs/90-adr/` |
+| B | `src/adlight/sensing/`、`validation/`、`simulate.py`、`scripts/`、`data/`、`docs/30-validation/`、兼容层 `io.py`/`metrics.py`/`quality.py`/`phase/` |
+| C | `ui/`、`src/adlight/feedback/`、`docs/50-ui/` |
+| D | `docs/10-literature/`、`docs/00-report/`、`figures/` |
+
+> 判断「这文件是谁的」：先看它在哪个目录，再对上面这张表。**`config.py` 只有 A 能改**，其他人要改参数先找 A。
+> 不在表里的目录（如 `tests/`、`outputs/`）按 `team.md` 里的规则归。
 
 ## 五、组长额外要做的事
 
