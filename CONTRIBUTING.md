@@ -23,10 +23,26 @@
 - Windows（PowerShell）：`powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`
 - 验证：`uv --version`
 
-### 4. 配身份
+### 4. 配身份（这步决定「是谁改的」，必须做对）
+
+本地 `git blame` / `git log` 看到的作者，就是这里设的 `user.name` + `user.email`。
+**四个人必须各设各的、互不相同**，否则谁都分不清哪个提交是谁做的。
+
 ```bash
-git config --global user.name "你的名字"
-git config --global user.email "你注册GitHub用的邮箱"
+git config --global user.name "你的真名"      # 用真名，别用 A/B/C 代号
+git config --global user.email "你的 noreply 邮箱"
+```
+
+邮箱怎么填（二选一，推荐第一种）：
+- **推荐**：GitHub → 右上角头像 → Settings → Emails，页面上有一段
+  `<数字>+<用户名>@users.noreply.github.com`，复制它。GitHub 能把你的本地提交
+  链接到你的账号，又不暴露真实邮箱。
+- 或直接填注册 GitHub 用的邮箱（会出现在提交历史里，介意就选上面这种）。
+
+设完验证，确认每个人的值互不相同：
+```bash
+git config --global user.name
+git config --global user.email
 ```
 
 ### 5. 配访问权限（二选一）
@@ -89,6 +105,24 @@ git push -u origin <你的代号>-<改什么>
 
 然后打开 GitHub 网页 → 本仓库 → 会看到「Compare & pull request」按钮 → 点它 →
 按模板**只勾一个层** → 填「改了什么」→ 提交，等组长审批。
+
+### 本地怎么查「这文件是谁改的 / 这个提交是谁的」
+
+不用开网页，本地几条命令就能分清：
+
+```bash
+# 某文件每一行是谁写的、是哪个提交改的
+git blame src/adlight/sensing/readers.py
+
+# 只看某个人提交过什么
+git log --oneline --author="B的真名"
+
+# 统计每个人各自提交了几次（最直观的分工清单）
+git shortlog -sn -e --all
+```
+
+> `git blame` / `git log --author` / `git shortlog` 依据的就是「一.4」里设的
+> `user.name` + `user.email`。所以那步没做对，这里就分不清人。
 
 ## 四、每人负责改哪些文件（别碰别人的）
 
