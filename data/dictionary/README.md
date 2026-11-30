@@ -4,8 +4,11 @@
 
 ## 状态
 
-**骨架阶段**：字段名、示例值、读取器观测到的取值范围已从本仓库 `data/Sleepmat_Watch_Data/`
-抽样填入；**单位、语义、来源待 B（数据处理）核实补充**，标 `❓待填` 的列是给 B 的活。
+**设备字段已核实**（2026-11-30）：单位与语义取自 RESILIENT 官方字典
+（`Resilient_metadata/Sleepmat_Watch_dictionary.csv`、`Demographics_dictionary.csv`，
+Zenodo 10.5281/zenodo.16755408）；取值范围与 `summary_stats` 口径由
+`scripts/probe_data_dictionary.py` 对 73 名参与者全量核对。与官方定义不符的实发数据
+（`Snoring` 二值化、`SDNN_1` 零值、心率伪迹）单列在 `fields.md`「数据侧观察」。
 
 ## 数据来源与样本筛选
 
@@ -50,10 +53,10 @@ DOI 10.5281/zenodo.16755408）。样本是数据集作者招募的 **Pilot High-
 | `Sleepmat_Watch_Data/<pid>/ScanWatch_Steps.csv` | ScanWatch 腕表 | 步数，1 h 采样 |
 | `Sleepmat_Watch_Data/<pid>/Sleep_state.csv` | Sleepmat 床垫 | 睡眠分期，1 min epoch |
 | `Sleepmat_Watch_Data/<pid>/Sleep_physio.csv` | Sleepmat 床垫 | 逐分钟生理量 |
+| `Demographics.xlsx` | 官方 `Demographics.csv` | 人口学 + PHQ-9/GAD-7/GDS-15/ACE-III，73×205 |
 
-## 填写规则（给 B）
+## 维护规则
 
-1. `单位` 写真实物理单位；无单位写「无量纲」。
-2. `语义` 一句话说清这个字段是什么、怎么来的。
-3. `来源` 写 RESILIENT 数据集说明里对应的定义；查不到就写「待核实」。
-4. 时间戳字段统一注明「UTC，读取器负责转本地时区」。
+1. 单位与语义以官方字典为准；与实发数据不符时，在 `fields.md`「数据侧观察」记录出入，不静默改单位。
+2. 改字段口径必须同时更新本文件与 `fields.md`，并跑 `scripts/probe_data_dictionary.py` 复核范围。
+3. 时间戳字段统一注明「UTC，读取器负责转本地时区」。
