@@ -18,7 +18,7 @@
 | 3.9 安全约束 | [`40-safety/`](40-safety/README.md) | `adlight.config.SafetyParams` |
 | 四、创新点 | [`90-adr/`](90-adr/README.md) | 决策记录 |
 | 五、验证方案 | [`30-validation/`](30-validation/README.md) | `adlight.validation` |
-| 六、分工与计划 | [`00-report/team.md`](00-report/team.md) | — |
+| 六、分工与计划 | [`00-report/team.md`](00-report/team.md)、[`00-report/plan.md`](00-report/plan.md) | — |
 
 ## 二、按系统分层
 
