@@ -38,12 +38,82 @@
 照护者不关心"距 CBTmin 3.7 小时"，只关心"07:15 开灯"。τ 留在 tooltip / 文档里。
 CBTmin 用一条竖线标出，禁光区和无治疗窗用底色标出，这样"为什么不能在那个点给光"一眼可见。
 
+## 照护者操作台（交互）
+
+除展示之外，界面还支持**反向输入**：照护者录入患者状态、用药变化，或直接下达给光指令。
+实现在 `ui/interaction.js`，入口是 `index.html` 里的「照护者操作台」一节。
+
+### 三组输入
+
+| 组 | 字段 | 影响 |
+|---|---|---|
+| ① 患者状态 | 睡眠时长、夜间觉醒次数、日间嗜睡、傍晚激越、离床/跌倒 | 只做记录与摘要，导出后供后端重算 |
+| ② 用药变化 | 新增镇静药、β 阻滞剂、抗精神病药、房颤、备注 | **直接切换状态机**：镇静药/抗精神病药 → S5，房颤 → S7，β 阻滞剂 → 心率通道降权 |
+| ③ 手动给光 | 起止时刻、照度、光谱 | 覆盖系统建议，触发即时约束校验 |
+
+### 校验规则（只做时间域硬约束）
+
+| 约束 | 来源 | 判定 |
+|---|---|---|
+| 与睡眠段重叠 | `config.planner.sleep_padding` | 禁止 |
+| CBTmin 邻域 | `config.planner.safety_zone`（±1.7 h） | 禁止 |
+| 无治疗窗 | `config.planner.dead_zone`（6.7–12.7 h） | 禁止 |
+| 后移段距就寝 | `config.planner.delay_to_bedtime`（3 h） | 禁止 |
+| 单次剂量上限 | `planner.MAX_EXECUTABLE_DOSE`（15 kEDI·h） | 禁止 |
+| 夜间光谱照度 | `config.safety.night_illuminance_cap`（10 kEDI） | 禁止 |
+
+**阈值一律从 `sample_plan.json` 的 `config` 读取**，不在 JS 里写死——否则 `config.py` 一改，前端就漂移。
+唯一例外是 `MAX_EXECUTABLE_DOSE`：它目前是 `planner.py` 的模块常量、还没进 `config.py`，
+JS 里用同名常量并注释指向来源。**待办：把它移进 `config.PlannerParams`。**
+
+### 刻意不做的事
+
+**不在前端重算 PRC 相移。** 校验只回答"这个时点在时间域上允不允许"，不预测"能移多少小时"。
+相移预测是 `decision/prc_model.py` 的职责，前端复刻一份必然漂移。
+
+代价是：照护者手动指定的时点，界面只能说"约束通过"，不能说"预计前移 0.4 h"。
+要得到后者，把导出的 JSON 交给后端重跑。
+
+### 导出的数据契约
+
+```json
+{
+  "schema": "adlight.caregiver-input/1",
+  "subject": { "pid": "SYN-001", "date": "2026-11-30" },
+  "patient_state": { "sleep_hours": 7.5, "awakenings": 6, "daytime_sleepiness": 4,
+                     "agitation": "none", "night_event": false },
+  "medication": { "sedative_new": false, "beta_blocker": false,
+                  "antipsychotic_change": false, "atrial_fibrillation": false, "note": "" },
+  "manual_command": { "start_clock": "07:00", "end_clock": "07:30", "duration_min": 30,
+                      "illuminance_kedi": 2.3, "dose_kedi_h": 1.15, "spectrum": "morning" },
+  "precheck": { "state": "S3", "blocked": false, "issues": [] },
+  "base_plan": { "give_light": true, "clock": { "...": "..." }, "dose_kedi_h": 1.15 }
+}
+```
+
+`manual_command` 为 `null` 表示未启用覆盖。`precheck.blocked = true` 时**不应执行**。
+
+### 本地保存
+
+输入按 `adlight:caregiver:<pid>:<date>` 存在浏览器 localStorage，不上传。
+换患者或换日期会读不到旧输入，这是有意的——避免把昨天的用药状态带到今天。
+
+### 验证
+
+```bash
+node ui/check_logic.js
+```
+
+用最小假 DOM 跑 8 个场景（正常时段、CBTmin 邻域、无治疗窗、睡眠段内、剂量超限、
+镇静药 S5、房颤 S7、未启用覆盖），验证每条硬约束确实被触发。全部通过才提交。
+
 ## 尚未做
 
 - 移动端适配只做了宽度断点，没有真机验证
 - 没有接后端：数据是静态快照，刷新要重跑 `export_ui.py`
 - 没有多语言
 - 没有无障碍（对比度、键盘导航）审查
+- **交互输入还不能驱动后端重算**：`cli.py` 尚无 `--input` 参数，导出的 JSON 目前需人工转交
 
 ## 怎么改
 
