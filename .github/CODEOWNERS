@@ -1,13 +1,17 @@
 # =====================================================================
-# 合并审批门：组长是唯一审批人（配合 Settings → Branches → main 的分支保护）。
+# 合并审批门：双审批人（配合 Settings → Branches → main 的分支保护）。
 # 需要同时开启：
 #   - Require a pull request before merging
-#   - Require review from Code Owners
+#   - Require review from Code Owners（1 个审批即可）
 #   - Restrict who can push to matching branches（仅组长/管理员）
-# 效果：成员只能在各自分支改自己的层，PR 必须由组长 approve、由组长 merge。
+#
+# 审批关系（利用「PR 作者不能自审」机制实现双向审批）：
+#   - 组长 @zly22080601ZLY 的 PR → 不能自审 → 必须由 @ldfdavid approve；
+#   - @ldfdavid 的 PR → 不能自审 → 必须由组长 approve；
+#   - 其余成员（B/C/D）的 PR → 由组长 approve（约定，任一 owner 都能满足门禁）。
 #
 # 注意：CODEOWNERS 对同一文件「最后一个匹配的规则生效」。因此这里只保留一条
-# 全仓库规则，让组长审批覆盖所有文件；各层「谁负责改」见 docs/00-report/team.md。
+# 全仓库规则；各层「谁负责改」见 docs/00-report/team.md。
 # =====================================================================
 
-*   @zly22080601ZLY
+*   @zly22080601ZLY   @ldfdavid
