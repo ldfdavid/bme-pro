@@ -27,10 +27,12 @@
 | `docs/20-layers/decision/`、`execution/` | A | 对应层 owner |
 | `docs/20-layers/feedback/` | C | 对应层 owner |
 | `docs/30-validation/` | B | 数据处理与算法仿真 |
-| `docs/40-safety/` | A | 系统设计 |
+| `docs/40-safety/` | A,B,C | 系统设计 |
 | `docs/50-ui/` | C | UI/UX 与前端原型 |
 | `docs/90-adr/` | A | 系统设计（架构决策） |
 | 根目录 `README.md`、`CONTRIBUTING.md`、`AGENTS.md`、`pyproject.toml` 等 | A | 项目负责人 |
+
+在`docs/40-safety/`各自寻找自己负责的layer并对照safety的表进行约束
 
 ## 测试与临时产物的归属
 
