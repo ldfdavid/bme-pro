@@ -23,6 +23,7 @@
 | `figures/` | D | 文献调研与报告统筹 |
 | `docs/00-report/` | D | 文献调研与报告统筹 |
 | `docs/10-literature/` | D | 文献调研与报告统筹 |
+| `docs/15-products/` | C | 采集设备选型 |
 | `docs/20-layers/sensing/` | B | 对应层 owner |
 | `docs/20-layers/decision/`、`execution/` | A | 对应层 owner |
 | `docs/20-layers/feedback/` | C | 对应层 owner |
@@ -46,7 +47,7 @@
 |---|---|---|
 | A | 项目负责人 / 系统设计 | 参数真相源、决策与执行层、安全、架构决策 |
 | B | 数据处理与算法仿真 | 感知层、验证、脚本、数据、兼容层 |
-| C | UI/UX 与前端原型 | 照护者终端、反馈层 |
+| C | UI/UX 与前端原型 | 照护者终端、反馈层、采集设备选型 |
 | D | 文献调研与报告统筹 | 文献、报告、图 |
 
 ## 提交纪律

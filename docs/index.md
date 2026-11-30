@@ -7,6 +7,7 @@
 | 报告 | 文档 | 代码 |
 |---|---|---|
 | 摘要 / 一、背景与光疗动机 | [`10-literature/`](10-literature/README.md) | — |
+| 3.2 感知层 / 5.1 数据 | [`15-products/`](15-products/README.md) | 采集设备选型（原始数据、双点皮温） |
 | 二、技术问题与工程壁垒 | [`20-layers/sensing/`](20-layers/sensing/README.md) | `adlight.sensing` |
 | 3.3 两道门 | [`20-layers/decision/`](20-layers/decision/README.md) | `adlight.decision.gates` |
 | 3.4 基线与分型 | 同上 | `adlight.decision.phenotyping` |
