@@ -82,6 +82,16 @@ def dpg(distal: Series, proximal: Series, step: float = 1 / 6) -> Series:
     return out
 
 
+def trusted_dpg(distal: Series, dpg_series: Series, sat: float) -> Series:
+    """返回远端温度 ≥ ``sat`` 的 DPG 样本。
+
+    远端低于 ``sat``（默认 25 °C）时血管收缩饱和，远端项近似常数，
+    DPG 的动态范围塌缩；该段样本降权为 0，即从方向/振幅检验与
+    锚点定位中排除（模块 docstring 边界 2 的实现）。
+    """
+    return [(t, v) for t, v in dpg_series if interp(distal, t) >= sat]
+
+
 # --------------------------------------------------------------------------- #
 # 谱与自检
 # --------------------------------------------------------------------------- #
@@ -208,18 +218,23 @@ def diagnose(
     gap = abs(((hd.acrophase - hp.acrophase) + 12) % 24 - 12)
     r12 = lag_correlation(distal, proximal, 12.0)
 
-    night_vals = [v for t, v in dpg_series if sleep[0] <= t <= sleep[1]]
-    day_vals = [v for t, v in dpg_series if wake <= t <= wake + 4.0]
+    sat = cfg.anchor.distal_saturation
+    trusted = trusted_dpg(distal, dpg_series, sat)
+    frac = len(trusted) / len(dpg_series) if dpg_series else 0.0
+
+    night_vals = [v for t, v in trusted if sleep[0] <= t <= sleep[1]]
+    day_vals = [v for t, v in trusted if wake <= t <= wake + 4.0]
     night_mean = sum(night_vals) / len(night_vals) if night_vals else 0.0
     day_mean = sum(day_vals) / len(day_vals) if day_vals else 0.0
     diff = night_mean - day_mean
     direction_ok = diff >= 0.4
 
-    vals = [v for _, v in dpg_series]
+    vals = [v for _, v in trusted]
     amp = (max(vals) - min(vals)) if vals else 0.0
     amp_ok = amp >= cfg.anchor.amplitude_gate
 
     notes: list[str] = []
+    notes.append(f"远端 ≥ {sat:.0f} °C 的可信样本占比 {frac:.0%}")
     notes.append(f"夜间-日间 DPG 差 {diff:+.2f} °C（门槛 +0.40）")
     notes.append(f"参考量：12 h 平移相关 r = {r12:.2f}，谐波相位差 {gap:.2f} h")
     if not direction_ok:
@@ -228,6 +243,10 @@ def diagnose(
         notes.append(
             f"DPG 峰谷差 {amp:.2f} °C < 门槛 {cfg.anchor.amplitude_gate} °C：效应器增益不足"
         )
+    if frac == 0.0:
+        notes.append("远端全程低于 25 °C：血管收缩饱和，动态范围塌缩，温度族不可用")
+        direction_ok = False
+        amp_ok = False
     return ThermalDiagnostics(
         direction_ok=direction_ok,
         amplitude_ok=amp_ok,
@@ -304,8 +323,13 @@ def thermal_estimate(
     if not diag.usable:
         return []
 
-    t_peak = find_dpg_peak(dpg_series, sleep_start - 1.0, sleep_start + 6.0)
-    t_fall = find_morning_fall(dpg_series, max(t_peak, wake - 2.0))
+    trusted = trusted_dpg(distal, dpg_series, cfg.anchor.distal_saturation)
+    try:
+        t_peak = find_dpg_peak(trusted, sleep_start - 1.0, sleep_start + 6.0)
+        t_fall = find_morning_fall(trusted, max(t_peak, wake - 2.0))
+    except ValueError:
+        # 可信样本在目标窗内不足：降权后该段无可定位的峰/降沿，不出处方
+        return []
 
     a = cfg.anchor
     to_clock = lambda t: (t + bed_clock) % 24.0  # noqa: E731
