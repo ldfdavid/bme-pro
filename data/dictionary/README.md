@@ -10,6 +10,10 @@ Zenodo 10.5281/zenodo.16755408）；取值范围与 `summary_stats` 口径由
 `scripts/probe_data_dictionary.py` 对 73 名参与者全量核对。与官方定义不符的实发数据
 （`Snoring` 二值化、`SDNN_1` 零值、心率伪迹）单列在 `fields.md`「数据侧观察」。
 
+**Demographics 逐项已补全**（2026-12-01）：231 列全部逐项列出（含 ACE-III 基线与
+6 个月随访），类型/取值范围/缺失来自 73 人实测；`ace10a` 恒为 0.1、`ace3d_6months`
+文本行、日期格式不一致、5 个冗余子量表列等实发数据异常同样单列在「数据侧观察」。
+
 ## 数据来源与样本筛选
 
 数据来自公开的 RESILIENT 数据集（Céspedes Gómez 2025，Scientific Data 12:1675；
@@ -53,7 +57,7 @@ DOI 10.5281/zenodo.16755408）。样本是数据集作者招募的 **Pilot High-
 | `Sleepmat_Watch_Data/<pid>/ScanWatch_Steps.csv` | ScanWatch 腕表 | 步数，1 h 采样 |
 | `Sleepmat_Watch_Data/<pid>/Sleep_state.csv` | Sleepmat 床垫 | 睡眠分期，1 min epoch |
 | `Sleepmat_Watch_Data/<pid>/Sleep_physio.csv` | Sleepmat 床垫 | 逐分钟生理量 |
-| `Demographics.xlsx` | 官方 `Demographics.csv` | 人口学 + PHQ-9/GAD-7/GDS-15/ACE-III，73×205 |
+| `Demographics.xlsx` | 官方 `Demographics.csv` | 人口学 + PHQ-9/GAD-7/GDS-15/ACE-III（含 6 个月随访），73×231，逐项见 `fields.md` |
 
 ## 维护规则
 
