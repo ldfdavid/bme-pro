@@ -47,6 +47,10 @@ def build(cfg=None) -> str:
     zone(0.0, 1.7, "#eef2ff", "CBTmin 邻域禁光")
     zone(22.3, 24.0, "#eef2ff", "")
     zone(6.7, 12.7, "#f3f4f6", "无治疗窗")
+    # 为什么 CBTmin 邻域要拆成 0–1.7 与 22.3–24 两段矩形：安全区在
+    # 圆周上跨 0 点，SVG 矩形只能按钟表坐标画，必须切成两段；
+    # 为什么无治疗窗是 6.7–12.7：τ∈[8,14] 按 ADR-0002 的 1.3 h 平移
+    # 换算到 CBTmin 坐标系的结果，不是随手取的区间。
 
     # 坐标轴
     parts.append(f'<line x1="{PAD_L}" y1="{y(0):.1f}" x2="{W - PAD_R}" y2="{y(0):.1f}" stroke="#9ca3af" stroke-width="1"/>')
@@ -70,6 +74,9 @@ def build(cfg=None) -> str:
     parts.append(f'<text x="{PAD_L}" y="22" font-size="13" fill="#111827">PRC：正为延迟、负为前移（K=1，AD 折减 0.6）</text>')
     parts.append("</svg>")
     return "\n".join(parts)
+    # 为什么保留 cfg=None 时的回退峰位 3.7 / 16.2：build() 被测试或
+    # 其他脚本直接调用时不经 config 装配；回退常量与 config 的默认峰位
+    # 完全一致，保证图不因调用方式不同而变。
 
 
 def main() -> int:

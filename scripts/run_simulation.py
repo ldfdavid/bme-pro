@@ -23,6 +23,8 @@ import pandas as pd
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+# 为什么必须在 import pyplot 之前设 Agg：脚本在无显示环境（服务器/CI）
+# 跑，默认后端会去找显示器并崩溃；Agg 是纯离屏渲染，输出不受影响。
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -79,6 +81,9 @@ def fig_tracking(ad_hourly: pd.DataFrame, est: dict) -> None:
     width = (hi - lo) % 24.0
     center = (lo + width / 2.0) % 24.0
     ax.fill_between(t, center - width / 2.0, center + width / 2.0, color="#B03A3A", alpha=0.16, lw=0, label="90% 置信区间")
+    # 为什么置信区间要换算成「中心 ± 半宽」再画：区间可能跨 0 点，
+    # 直接把 lo..hi 交给 fill_between 会画出一条横跨全图的错误条带；
+    # 中心 + 半宽与 ci_coverage 的判半径写法是同一套圆周逻辑。
 
     ax.set_xlabel("记录时长 (h)", fontsize=8.5)
     ax.set_ylabel("活动节律相位 (h, 钟表时间)", fontsize=8.5)
@@ -137,6 +142,9 @@ def main() -> None:
         ad_hourly["hour_index"].to_numpy(dtype=float),
         ad_hourly["activity"].to_numpy(dtype=float),
     )
+    # 为什么初值用 cosinor：它是无超参的线性拟合，作为 EKF 的 (θ0, A0, B0)
+    # 先验最「干净」——初值不带滤波器的任何假设，之后的跟踪效果
+    # 才能全部归因于门控 EKF 本身。
     est = run_gated_ekf(
         ad_hourly["hour_index"].to_numpy(dtype=float),
         ad_hourly["activity"].to_numpy(dtype=float),
@@ -145,6 +153,9 @@ def main() -> None:
         q_theta=0.01,
         **init,
     )
+    # 为什么 r_obs / q_theta 写死在这里而不是从 config 取：这两个是
+    # 演示脚本的演示取值，只保证图能跑出来，不构成任何标定结论；
+    # 标定参数一律走 config（AGENTS.md 第 4 条）。
 
     rows = []
     for kind, sub in df.groupby("kind"):
@@ -163,6 +174,10 @@ def main() -> None:
                 **{k: round(v, 3) for k, v in ind.items()},
             )
         )
+    # 为什么 IS/IV/RA 用分钟级原始序列、而相位相关量用小时级：
+    # IS/IV 的相邻差与日剖面定义在原始采样上（actigraphy 惯例，
+    # is_iv_ra 的 samples_per_day=1440），重采样会改变这两个量；
+    # 相位估计则在小时级网格上跑（RESILIENT 步数通道的分辨率）。
     summary = pd.DataFrame(rows)
     summary.to_csv(OUT / "simulation_summary.csv", index=False)
 
