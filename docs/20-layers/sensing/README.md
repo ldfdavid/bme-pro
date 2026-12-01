@@ -58,6 +58,14 @@ diag.amplitude_ok   # 峰谷差 ≥ 0.8 °C；AD 体温调节受损时增益塌�
 - 跨族：加权圆周中位数；差值 > `consistency_gap`（1.5 h）判不一致 → 只用主族，σ 放大 2 倍
 - 单族估计会在 `notes` 里显式写"无跨族校验，可靠性未证明"
 
+### 仿真注入条件（C1 / C2）
+
+`simulate.inject_random_blocks`（C1 随机连续块：1–6 h 随机块补到目标缺失率）与
+`simulate.inject_missing_nights`（C2 整夜缺失：按比例整夜抽掉 22:00–07:00 钟表窗）
+实现 `docs/30-validation/README.md` 的 C1 / C2 定义。四档（10/20/35/50%）× 两条件的
+相位误差与错误给光率扫描见 `scripts/sweep_missingness_c1c2.py`，产物在
+`outputs/sweep_c1c2.csv`（逐次实验）与 `outputs/sweep_c1c2_agg.csv`（分档均值）。
+
 ## 不做什么，以及为什么
 
 **不做样本级剔除。** 各数据集原始加速度与脉搏波采样率、滤波不同，派生量更易横向比较；
