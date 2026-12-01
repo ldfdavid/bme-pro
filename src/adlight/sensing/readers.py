@@ -83,6 +83,9 @@ class Participant:
         # 相邻睡眠段间隔 > 60 min 视为断开
         gaps = asleep["Start time"].diff().dt.total_seconds().fillna(1e9) > 3600
         asleep = asleep.assign(block=gaps.cumsum())
+        # 为什么断开容差取 60 min：睡眠垫把短觉醒也标为 wakeup，
+        # 60 min 容差避免把「夜间起夜」拆成两次睡眠；
+        # fillna(1e9) 让第一条记录必然开新段，不依赖 diff 的 NaN 语义。
 
         recs = []
         for block, g in asleep.groupby("block"):
@@ -94,6 +97,9 @@ class Participant:
             eff = (g["End time"] - g["Start time"]).dt.total_seconds().sum() / (
                 (end - start).total_seconds()
             )
+            # 为什么只保留 ≥ 2 h 的段：小睡/打盹的「中点」与主睡眠中点
+            # 不是同一个节律对象；这条规则必须写死，否则不同人算出的
+            # 睡眠中点不可比（汇报 5.1 节的明确要求）。
             recs.append(
                 {
                     "start": start,
@@ -104,6 +110,8 @@ class Participant:
                 }
             )
         return pd.DataFrame(recs)
+        # 为什么中点用钟点（mod 24）而不是绝对时刻：相位锚点统一在
+        # 「钟点」坐标系里比较与融合，绝对时刻会让跨天比较失去意义。
 
 
 def discover(data_root: str | Path) -> list[Participant]:
@@ -114,3 +122,6 @@ def discover(data_root: str | Path) -> list[Participant]:
         if d.is_dir() and (d / "Sleep_state.csv").exists():
             out.append(Participant(pid=d.name, root=d))
     return out
+    # 为什么用 Sleep_state.csv 的存在性来判目录：它是每个参与者必有的
+    # 主文件；其余文件缺失时可以逐参与者降级，但主文件缺失说明
+    # 这个目录根本不是数据目录。
