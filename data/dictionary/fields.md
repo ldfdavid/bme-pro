@@ -53,7 +53,7 @@
 
 ## Demographics.xlsx（人口学与量表）
 
-73 行（参与者）× 205 列。官方逐项定义见 `Resilient_metadata/Demographics_dictionary.csv`，
+73 行（参与者）× 231 列。官方逐项定义见 `Resilient_metadata/Demographics_dictionary.csv`，
 本表只列分组，不逐项复写。
 
 | 分组 | 列 | 单位 | 语义 | 备注 |
