@@ -207,5 +207,5 @@
 ## 生成与复核
 
 ```bash
-uv run python scripts/probe_data_dictionary.py   # 全量 73 人字段分布 + summary_stats 口径核对
+uv run python scripts/probe_data_dictionary.py   # 全量 73 人字段分布 + summary_stats 口径核对 + Demographics 231 列逐项探查
 ```
