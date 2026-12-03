@@ -269,7 +269,8 @@ def build_plan(
         return Plan(date=date, give_light=False, reason="S7 临床联锁生效：停光并转人工随访",
                     state="S7", mode="frozen")
     if night.degradation == "safe":
-        return Plan(date=date, give_light=False, reason="安全模式：缺失率 > 50%，冻结处方、保留监测",
+        return Plan(date=date, give_light=False,
+                    reason=f"安全模式：σ_tau = {night.tau_sigma:.2f} h（或缺失率 > 50%），冻结处方、保留监测",
                     state="S6", mode="frozen")
 
     target, why = target_shift(night, cfg)
@@ -319,7 +320,7 @@ def build_plan(
     return Plan(
         date=date,
         give_light=True,
-        reason=f"{why}；候选按代价排序取最优",
+        reason=f"{why}；候选按代价排序取最优（实际目标 {target:+.2f} h，{mode} 模式）",
         midpoint=best.midpoint,
         start=best.start,
         end=best.end,
