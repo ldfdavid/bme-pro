@@ -59,12 +59,12 @@ CBTmin 用一条竖线标出，禁光区和无治疗窗用底色标出，这样"
 | CBTmin 邻域 | `config.planner.safety_zone`（±1.7 h） | 禁止 |
 | 无治疗窗 | `config.planner.dead_zone`（6.7–12.7 h） | 禁止 |
 | 后移段距就寝 | `config.planner.delay_to_bedtime`（3 h） | 禁止 |
-| 单次剂量上限 | `planner.MAX_EXECUTABLE_DOSE`（15 kEDI·h） | 禁止 |
+| 单次剂量上限 | `config.planner.max_executable_dose`（1.5 kEDI·h） | 禁止 |
 | 夜间光谱照度 | `config.safety.night_illuminance_cap`（10 kEDI） | 禁止 |
 
 **阈值一律从 `sample_plan.json` 的 `config` 读取**，不在 JS 里写死——否则 `config.py` 一改，前端就漂移。
-唯一例外是 `MAX_EXECUTABLE_DOSE`：它目前是 `planner.py` 的模块常量、还没进 `config.py`，
-JS 里用同名常量并注释指向来源。**待办：把它移进 `config.PlannerParams`。**
+`max_executable_dose` 已随 A1 移进 `config.PlannerParams`，前端直接读 `PL.max_executable_dose`；
+旧 payload 缺该键时回退 1.5，保证不重新导出 `sample_plan.json` 也能跑。
 
 ### 刻意不做的事
 

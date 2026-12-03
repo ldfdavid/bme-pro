@@ -65,7 +65,7 @@ w(τ)  = 1 − exp(−d² / 2),  d = 到 CBTmin 的圆周距离
 | 无治疗窗 | τ ∈ (6.7, 12.7) |
 | 与睡眠重叠 | 含 0.5 h 间隔 |
 | 后移段距就寝 | τ > 12.7 时，脉冲结束距就寝 ≥ 3 h |
-| 剂量可执行上限 | ≤ 15 kEDI·h |
+| 剂量可执行上限 | ≤ 1.5 kEDI·h（`config.planner.max_executable_dose`）|
 
 排序：`cost = |Δφ̂ − Δφ_target| + λD + μ·max(0, 3 − L_sleep)`。
 

@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from adlight.config import DEFAULT_CONFIG  # noqa: E402
 from adlight.decision import planner  # noqa: E402
 from adlight.decision.planner import NightContext, bias_sensitivity, build_plan  # noqa: E402
 
@@ -80,7 +81,7 @@ class TestConstraints(unittest.TestCase):
 
     def test_dose_within_executable_limit(self):
         p = build_plan(night())
-        self.assertLessEqual(p.dose, planner.MAX_EXECUTABLE_DOSE)
+        self.assertLessEqual(p.dose, DEFAULT_CONFIG.planner.max_executable_dose)
 
 
 class TestBiasSensitivity(unittest.TestCase):

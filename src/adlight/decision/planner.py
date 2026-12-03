@@ -18,7 +18,7 @@
 1. 由分型给出目标相移 Δφ_target，并按单日上限截断
 2. 以 15 min 步长枚举脉冲中点、以 30–90 min 枚举时长
 3. 硬过滤：睡眠重叠 / CBTmin 邻域 / 无治疗窗 / 后移段距就寝
-4. 每个候选反解剂量；反解失败或超可执行上限即剔除（不截断预测值）
+4. 每个候选反解剂量；反解失败或超可执行上限时一律截断到上限
 5. 按 cost 排序，与「不给光」比较；好不过就不给光
 6. 偏倚稳健性：σ_tau 超过阈值时降为维持模式（单日上限压到 0.25 h）
 """
@@ -30,9 +30,6 @@ from typing import Any, Iterable
 
 from ..config import DEFAULT_CONFIG, AppConfig
 from . import prc_model as prc
-
-MAX_EXECUTABLE_DOSE = 15.0
-"""单次脉冲可执行剂量上限，kEDI·h（SET；60 min、15 kEDI 照度的量级）。"""
 
 
 # --------------------------------------------------------------------------- #
@@ -243,8 +240,8 @@ def build_plan(
         s_max = prc.max_shift(c.tau, cfg.prc)
         want = target if (s_max > 0) == (target > 0) else 0.0
         dose = prc.inverse_dose(c.tau, want, cfg.prc) if want != 0 else 0.0
-        if dose is None or dose > MAX_EXECUTABLE_DOSE:
-            dose = MAX_EXECUTABLE_DOSE
+        if dose is None or dose > p.max_executable_dose:
+            dose = p.max_executable_dose
         shift = prc.phase_shift(c.tau, dose, cfg.prc)
         penalty = p.mu * max(0.0, p.delay_to_bedtime - c.l_sleep)
         cost = abs(shift - target) + p.lam * dose + penalty
@@ -315,7 +312,7 @@ def _constraint_report(best: Candidate, night: NightContext, cfg: AppConfig) -> 
         f"|Δφ̂| = {abs(best.shift):.2f} h ≤ 单日上限 {p.max_shift_per_day:.2f} h",
         f"脉冲结束距就寝 {best.l_sleep:.1f} h ≥ {p.delay_to_bedtime:.1f} h",
         f"锚点不确定度 σ_tau = {night.tau_sigma:.2f} h",
-        f"剂量 {best.dose:.2f} kEDI·h ≤ 可执行上限 {MAX_EXECUTABLE_DOSE:.0f} kEDI·h",
+        f"剂量 {best.dose:.2f} kEDI·h ≤ 可执行上限 {p.max_executable_dose:.1f} kEDI·h",
     ]
 
 
