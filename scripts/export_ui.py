@@ -28,10 +28,11 @@ from adlight.cli import assemble  # noqa: E402
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--nights", type=int, default=7)
-    ap.add_argument("--offset", type=float, default=1.2)
+    ap.add_argument("--offset", type=float, default=None, help="不填则由目标基线算")
     ap.add_argument("--bias", type=float, default=None)
     ap.add_argument("--no-thermal", action="store_true")
     ap.add_argument("--scenario", default="delayed")
+    ap.add_argument("--tendency", choices=("auto", "early", "typical", "late"), default="auto")
     args = ap.parse_args()
 
     payload = assemble(
@@ -39,6 +40,7 @@ def main() -> int:
         bias=args.bias,
         use_thermal=not args.no_thermal,
         offset=args.offset,
+        tendency=args.tendency,
         scenario=args.scenario,
     )
     ui = ROOT / "ui"

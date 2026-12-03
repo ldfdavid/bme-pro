@@ -3,7 +3,7 @@
 > 目的：把"每个数字哪来的"一次说清，让答辩时任何一个参数都能在三秒内被指到出处，
 > 也让"标了 LIT 其实是换算值"这类问题暴露出来。
 >
-> 审计对象：`config.py` 当前全部 **45 个参数**（`TargetParams` 为此前新增，其余为既有）。
+> 审计对象：`config.py` 当前全部 **42 个参数**（2026-12-03 删除 4 个无读取点的参数后重算）。
 > 方法：逐个参数查「定义 → 使用点（`src/` 全量 grep）→ 依据（`config.py` 注释 / ADR / 文献矩阵）」。
 > 本文只陈述事实与风险，不改数值；改值一律走 PR 并注明 旧值 / 新值 / 来源。
 
@@ -39,14 +39,12 @@
 | 参数 | 值 | 来源 | 依据 / 推导 | 使用点 |
 |---|---|---|---|---|
 | `sigma_behavioral` | 1.45 | **LIT** | `mayer2025`：体动预测相位 MAE ≈1.4 h；DLMO–入睡间隔 SD 1.52 h | `anchors`、`error_budget`、`cli` |
-| `bias_behavioral` | 1.5 | **SET（未使用）** | 群体系统偏倚 SD，注释称"不可由行为族内部观测"，但**无引用，且主线无读取点** | 无 |
 | `sigma_thermal` | 0.6 | **SET** | 温度锚单夜随机误差，待试点实测 | `thermal`、`cli` |
 | `lag_peak` | 1.5 | **SET** | DPG 夜间峰 → CBTmin 的先验滞后，须以 DLMO 子集标定（Issue #8 正在澄清"人群标定 ≠ 个体标定"） | `thermal` |
 | `lag_peak_sd` | 1.0 | **SET** | 同上，先验 SD | `thermal` |
 | `lag_fall` | 1.0 | **SET** | DPG 晨降沿 → CBTmin 的先验滞后 | `thermal` |
 | `lag_fall_sd` | 0.75 | **SET** | 同上 | `thermal` |
 | `consistency_gap` | 1.5 | **SET** | 两分支差超过此值判不一致 | `thermal` |
-| `orthogonality_tolerance` | 45 | **SET（未使用）** | 远端/近端 24 h 谐波相位差应 ≈180°，容差 45°；**主线无读取点** | 无 |
 | `amplitude_gate` | 0.8 | **SET** | DPG 峰谷差门槛；Issue #7 正在讨论"绝对度数 vs 相对基线比值" | `thermal.diagnose` |
 | `distal_saturation` | 25 | **CONS/SET（主线未使用）** | 远端 <25 °C 血管收缩饱和；B 的分支 `b-thermal-saturation` / PR #9 正在实现降权 | 无（分支上） |
 | `branch_weight` | 0.5 | **SET** | 判不一致时主分支降权系数 | `thermal` |
@@ -63,7 +61,6 @@
 | `sleep_padding` | 0.5 | **SET** | 脉冲与睡眠段最小间隔 | `planner` |
 | `max_shift_per_day` | 0.5 | **SET** | 单日相移硬上限 | `planner`（4 处） |
 | `maintenance_cap` | 0.25 | **SET** | 维持模式单日上限 | `planner` |
-| `maintenance_ratio` | 0.8 | **SET（未使用）** | 偏移达分型阈值此比例即进维持模式；**主线无读取点**（实际判据用的是 `bias_robust_width`） | 无 |
 | `max_executable_dose` | **1.5**（2026-12-03 由 15.0 下调） | **SET，可推导** | 令满剂量刚好覆盖单日上限：`K(1.5)=1.5/2.5=0.60`，`0.60×0.9048=0.543 h ≥ 0.5 h`（余量 8.6%）。旧值 15 在 d50=1.0 下 92% 用不上 | `planner`（2 处）、`ui` |
 | `lam` | 0.01 | **SET** | 剂量罚项，1/(kEDI·h)；注释记"取 0.1 会主导排序"（见 `bias-vs-noise.md`） | `planner` 代价函数 |
 | `mu` | 0.2 | **SET** | 睡眠间隔罚项，1/h | `planner` 代价函数 |
@@ -90,7 +87,6 @@
 
 | 参数 | 值 | 来源 | 依据 / 推导 | 使用点 |
 |---|---|---|---|---|
-| `safety.max_shift_per_day` | 0.5 | **SET（重复且未使用）** | 与 `planner.max_shift_per_day` 同值同义，**代码只读 planner 那份**，这份是死参数 | 无 |
 | `safety.no_data_stop_days` | 3 | **SET** | 连续无有效夜数达此值转安全模式 | `state_machine` |
 | `safety.icnirp_note` | 文本 | **LIT** | ICNIRP 2013 非相干可见与红外限值（文本引用，非数值） | `execution.light` |
 | `safety.night_illuminance_cap` | 10 | **LIT** | `brown2022`：睡前 3 h ≤10 lx（melanopic EDI） | `execution.light` |
@@ -99,19 +95,25 @@
 
 ## 七、审计发现
 
-### F1 四个参数定义了但从未使用
+### F1 定义了却从未使用的参数（已清理，2026-12-03）
 
-`bias_behavioral`、`orthogonality_tolerance`、`distal_saturation`、`maintenance_ratio`。
+原先有 4 个参数在 `src/` 里没有任何读取点：`bias_behavioral`、`orthogonality_tolerance`、
+`maintenance_ratio`、`distal_saturation`。按"仓库里所有数据只能有唯一来源"的原则处理：
 
-其中：
-- `distal_saturation` **有用**，只是实现落在 B 的分支 `b-thermal-saturation`（PR #9），合入后即生效——保留。
-- 另外三个建议：要么接线（例如 `maintenance_ratio` 本可替代硬编码判据），要么在注释里写明"预留、当前未接线"，避免读者以为它生效。
+| 参数 | 处理 | 理由 |
+|---|---|---|
+| `bias_behavioral` | **删除** | 概念上无处使用；`error_budget` 用的是调用方传入的 b，`cli` 用 `bias_upper()` |
+| `orthogonality_tolerance` | **删除** | 通道正交检查从未实现，保留只是假承诺 |
+| `maintenance_ratio` | **删除** | 维持判据实际由 `bias_robust_width`（按不确定度）决定，该值属"另一套没被采用的判据" |
+| `distal_saturation` | **保留** | 实现落在 B 的分支 `b-thermal-saturation`（PR #9），合入即生效 |
 
-### F2 `max_shift_per_day` 双份定义，一份是死的
+### F2 `max_shift_per_day` 双份定义（已清理，2026-12-03）
 
 `PlannerParams` 与 `SafetyParams` 各有一个 0.5，代码只读 `cfg.planner.max_shift_per_day`。
-这正是 A1 要消灭的那类"双真相源"——改安全层那个不会影响行为，却会误导读者。
-**建议**：删 `SafetyParams.max_shift_per_day`，或在安全层改用 `cfg.planner` 的值。
+这正是 A1 要消灭的"双真相源"——改安全层那个不会影响行为，却会误导读者。
+
+**处理**：删除 `SafetyParams.max_shift_per_day`，唯一来源为
+`PlannerParams.max_shift_per_day`；`SafetyParams` 的类 docstring 里写明这条指向。
 
 ### F3 三个"标 LIT 实为换算"的值
 
@@ -154,9 +156,9 @@
 | 优先级 | 事项 | 谁 |
 |---|---|---|
 | **P0** | ~~F8 复核 `d50`~~ —— **已完成：3.0 → 1.0**；`max_executable_dose` 同步 15.0 → 1.5 | A |
-| P0 | F2 删掉重复的 `SafetyParams.max_shift_per_day` | A |
+| P0 | ~~F2 删掉重复的 `SafetyParams.max_shift_per_day`~~ —— **已完成** | A |
 | P0 | F4 `delay_to_bedtime` 的 Brown 引用——**已完成撤除**，剩核源 | D 核文 |
-| P1 | F1 三个死参数：接线或注明"预留未接线" | A |
+| P1 | ~~F1 三个死参数~~ —— **已完成：删除 3 个、保留 `distal_saturation`（等 PR #9）** | A |
 | P1 | F5 修正 `bias_upper_by_phenotype` 的表述——**已完成改写** | A |
 | P1 | F7 把五条老年节律文献补进 matrix + refs.bib | D |
 | P2 | F3 在报告里补换算说明（3.5 节） | A |
@@ -164,7 +166,7 @@
 
 ## 九、纯设定参数的筛查：严格推导 / 取消文献挂靠 / 取值理由
 
-对前文标为 **SET** 的 28 个参数逐个追问两件事：
+对前文标为 **SET** 的参数逐个追问两件事（数字按 2026-12-03 删除 4 个死参数后重算）：
 
 1. 能不能由**其他参数 + 模型公式**唯一确定（允许按有效位四舍五入）？
 2. 有没有**文献直接给出这个量**？
@@ -200,7 +202,7 @@
 
 | 参数 | 曾想挂的文献 | 为什么不能挂 |
 |---|---|---|
-| `anchor.bias_behavioral` = 1.5 | `mayer2025` DLMO–入睡间隔 SD 1.52 h | 1.52 是**同一族内**（行为 vs 行为）的离散度；本参数要的是"行为锚相对 CBTmin 的**跨族**系统偏倚"。数值偶然接近（1.3%），量却完全不同。挂上去等于用一个测得到的量冒充一个本来就测不到的量 |
+| ~~`anchor.bias_behavioral` = 1.5~~ | `mayer2025` DLMO–入睡间隔 SD 1.52 h | 1.52 是**同一族内**（行为 vs 行为）的离散度；本参数要的是"行为锚相对 CBTmin 的**跨族**系统偏倚"。数值偶然接近（1.3%），量却完全不同。**该参数已删除**（F1） |
 | `planner.delay_to_bedtime` = 3.0 | `brown2022` | 该文是照度共识（日间 ≥250 lx、睡前 ≤10 lx），不含"距就寝 3 h"。原引用属张冠李戴（F4），已从注释里撤掉 |
 | `planner.max_shift_per_day` = 0.5 | "再授时约 1 h/天"的临床共识 | 找不到给出该数字的一手文献；1 h/天 的说法本身是二手转述。只保留"保守取一半"的设计说明，不标 LIT |
 
@@ -219,7 +221,7 @@
 | `anchor.lag_peak_sd` | 1.0 | 0–3 h 均匀分布的理论 SD = 3/√12 = 0.87；取 1.0 略保守 |
 | `anchor.lag_fall` | 1.0 | 先验区间 0–2 h 的中点 |
 | `anchor.lag_fall_sd` | 0.75 | 均匀 0–2 h 的理论 SD = 0.58；取 0.75 为"晨降沿比峰更难定位"留余量 |
-| `anchor.orthogonality_tolerance` | 45° | 45° 在 24 h 上 = 3.0 h；若通道相位 σ≈1 h，3 h ≈ 3σ。**半推导**：思路成立但代码没写，且当前无读取点（F1） |
+| ~~`anchor.orthogonality_tolerance`~~ | ~~45°~~ | **已删除**（F1）：通道正交检查从未实现，45°=3 h≈3σ 的推导虽成立，但没有代码就没有立足点 |
 | `anchor.amplitude_gate` | 0.8 | 取"健康老年人 DPG 夜峰谷差的一半"作经验判据。无一手数据，且与 iButton 精度存在表述冲突（Issue #7） |
 | `anchor.branch_weight` | 0.5 | 对称假设：两支同等可信、判不一致时各让一半。严格逆方差应为 1/1.0² : 1/0.75² = 0.36/0.64，**现值非最优**，属保守取法 |
 | `planner.grid_step_min` | 15 | 与临床排班/照护者操作分辨率一致，同时是所有时长的公约数（A5） |
@@ -272,7 +274,8 @@ A4 的敏感性分析必须把 d50 纳入扫描（0.5 / 1 / 2）。
 
 ### E. 筛查结论
 
-- **SET 由 28 项降到 14 项**：11 项可严格推导；3 项不再挂文献（B 节），所以 14 项里没有一项能标 LIT。
+- **当前 42 个参数的分级**：5 项可直接引文献数值、4 项属文献换算/方向、12 项可由现有参数严格推出、21 项纯设定。**没有一项能在文献里直接查到"这个数"**——这也是审计最该被记住的结论。
+- 3 项"曾想挂文献"的已按 B 节全部撤回，不再假装有出处。
 - 11 项可推导里 9 项误差 0%，说明原设计内部自洽，问题在**没把公式写进代码**——本次已补进 `config.py` 字段 docstring。
 - 两个从属关系被揭示：
   - `safety_zone ← window_sigma`
