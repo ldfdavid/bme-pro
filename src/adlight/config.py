@@ -199,10 +199,44 @@ class ConfidenceParams:
 
 
 @dataclass(frozen=True)
+class TargetParams:
+    """目标基线：老年常态节律下「应该落在几点」的 CBTmin 参照。
+
+    用途
+    ----
+    决策层需要「目标相位」才能算出相位差：``offset = 估计 CBTmin − 目标基线``，
+    再由 ``planner.target_shift`` 取反得到目标相移（正 = 延迟，负 = 前移）。
+
+    基线怎么定
+    ----------
+    老年健康人群相对青年 CBTmin 前移约 1–1.5 h，在典型作息 22:30–06:30 下
+    CBTmin 落在 03:00–04:00。先按 03:30 作常态，再按患者**固有倾向**平移
+    0.75 h：自然偏早 → 02:45，自然偏晚 → 04:15。
+
+    「固有倾向」指干预前的作息/家属描述/既往史里的大致判断，**不是**当前相位
+    相对基线的偏差——后者正是要算的 offset。
+
+    来源与限制
+    ----------
+    三档全为 **SET**：相位前移量取自老年节律综述的共识量级，本项目无本地队列
+    标定，也无可对照的 CBT 真值。因此它们必须参与敏感性分析（±0.75 h 扫描），
+    报告里只能写「参照假设」，不能写成「老年人的正常值」。
+    """
+
+    cbtmin_clock_typical: float = 3.5
+    """常态目标 CBTmin，钟点 h（03:30）。SET。"""
+    cbtmin_clock_early: float = 2.75
+    """自然偏早型目标 CBTmin，钟点 h（02:45）。SET。"""
+    cbtmin_clock_late: float = 4.25
+    """自然偏晚型目标 CBTmin，钟点 h（04:15）。SET。"""
+
+
+@dataclass(frozen=True)
 class AppConfig:
     prc: PRCParams = field(default_factory=PRCParams)
     anchor: AnchorParams = field(default_factory=AnchorParams)
     planner: PlannerParams = field(default_factory=PlannerParams)
+    target: TargetParams = field(default_factory=TargetParams)
     safety: SafetyParams = field(default_factory=SafetyParams)
     confidence: ConfidenceParams = field(default_factory=ConfidenceParams)
 
@@ -218,3 +252,19 @@ def bias_upper(phenotype: str, cfg: AppConfig = DEFAULT_CONFIG) -> float:
     """取该分型的偏倚上界；未知分型按最保守值处理。"""
     table = cfg.confidence.bias_upper_by_phenotype
     return table.get(phenotype, max(table.values()))
+
+
+TARGET_TENDENCIES = ("early", "typical", "late")
+"""固有节律倾向的取值：自然偏早 / 常态 / 自然偏晚。"""
+
+
+def target_cbtmin_clock(tendency: str = "typical", cfg: AppConfig = DEFAULT_CONFIG) -> float:
+    """按固有倾向取目标基线 CBTmin 钟点（h, mod 24）。
+
+    未知取值一律按常态处理：宁可给群体参照，也不擅自判成偏早或偏晚。
+    """
+    t = cfg.target
+    return {
+        "early": t.cbtmin_clock_early,
+        "late": t.cbtmin_clock_late,
+    }.get(tendency, t.cbtmin_clock_typical)

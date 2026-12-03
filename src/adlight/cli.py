@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .config import DEFAULT_CONFIG, AppConfig, bias_upper
+from .config import DEFAULT_CONFIG, AppConfig, bias_upper, target_cbtmin_clock
 from .decision import planner, prc_model as prc
 from .decision.gates import degrade
 from .decision.phenotyping import PHENOTYPES, phenotype, strategy
@@ -35,7 +35,8 @@ def assemble(
     nights: int = 7,
     bias: float | None = None,
     use_thermal: bool = True,
-    offset: float = 1.2,
+    offset: float | None = None,
+    tendency: str = "typical",
     scenario: str = "delayed",
     seed: int = 42,
     cfg: AppConfig = DEFAULT_CONFIG,
@@ -71,6 +72,11 @@ def assemble(
         else:
             diag_notes.append("温度通道自检未通过，退回单族估计")
     est = anchors.fuse(estimates, cfg)
+
+    # --- 目标基线 → 相位差（未显式指定 offset 时由基线算）---
+    baseline_clock = target_cbtmin_clock(tendency, cfg)
+    if offset is None:
+        offset = planner.phase_offset(est.cbtmin, tendency, cfg)
 
     # --- 分型 ---
     se = 0.53
@@ -158,6 +164,12 @@ def assemble(
             "true_cbtmin_clock": subj.true_cbtmin_clock,
             "note": "合成数据仅作管线与下限验证，不得用于精度数字",
         },
+        "target": {
+            "tendency": tendency,
+            "cbtmin_clock": round(baseline_clock, 3),
+            "offset_hours": round(offset, 3),
+            "note": "目标基线为 SET 参照（老年常态 03:30），相位差 = 估计 − 基线",
+        },
         "anchors": {
             "behavioral": _anchor_dict(beh),
             "thermal": [_anchor_dict(e) for e in estimates if e.family == "thermal"],
@@ -172,6 +184,7 @@ def assemble(
         "phenotype": {
             "key": ph,
             "label": PHENOTYPES.get(ph, ph),
+            "offset_hours": round(offset, 3),
             "reasons": reasons,
             "strategy": strategy(ph),
         },
@@ -241,6 +254,8 @@ def render_text(p: dict[str, Any]) -> str:
     add(f"  行为锚  {prc.hms(p['anchors']['behavioral']['cbtmin_clock'])}  {p['anchors']['behavioral']['method']}")
     for t in p["anchors"]["thermal"]:
         add(f"  温度锚  {prc.hms(t['cbtmin_clock'])}  {t['method']}")
+    tgt = p["target"]
+    add(f"  目标基线 {prc.hms(tgt['cbtmin_clock'])}（{tgt['tendency']}）→ 相位差 {tgt['offset_hours']:+.2f} h")
     add("-" * 62)
     if plan["give_light"]:
         c = plan["clock"]
@@ -288,7 +303,18 @@ def main(argv: list[str] | None = None) -> int:
     p_plan.add_argument("--nights", type=int, default=7)
     p_plan.add_argument("--bias", type=float, default=None, help="设定系统偏倚 b（h）")
     p_plan.add_argument("--no-thermal", action="store_true", help="不使用双点皮温")
-    p_plan.add_argument("--offset", type=float, default=1.2, help="相位偏移（h，正为延迟）")
+    p_plan.add_argument(
+        "--offset",
+        type=float,
+        default=None,
+        help="相位差（h，正为延迟）；不填则由目标基线算（估计 CBTmin − 基线）",
+    )
+    p_plan.add_argument(
+        "--tendency",
+        choices=("early", "typical", "late"),
+        default="typical",
+        help="患者固有节律倾向：自然偏早/常态/自然偏晚，决定目标基线",
+    )
     p_plan.add_argument("--scenario", default="delayed", help="delayed|advanced|stable|fragmented|auto")
     p_plan.add_argument("--seed", type=int, default=42)
     p_plan.add_argument("--out", type=Path, default=None, help="写出 JSON（供 UI）")
@@ -311,6 +337,7 @@ def main(argv: list[str] | None = None) -> int:
         bias=args.bias,
         use_thermal=not args.no_thermal,
         offset=args.offset,
+        tendency=args.tendency,
         scenario=args.scenario,
         seed=args.seed,
     )
