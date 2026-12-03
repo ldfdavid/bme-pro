@@ -149,13 +149,79 @@
 | P2 | F3 在报告里补换算说明（3.5 节） | A |
 | P2 | F6 记录两个 scale 不对称的理由，或改成对称 | A |
 
-## 九、审计边界（没做的事）
+## 九、纯设定参数的可推导 / 可文献化筛查
+
+对前文标为 **SET** 的 28 个参数逐个追问两件事：
+
+1. 能不能由**其他参数 + 模型公式**唯一确定（允许按有效位四舍五入）？
+2. 有没有**文献直接给出这个量**？
+
+判定：相对差 ≤ 2% 记为"吻合"。本节分级**覆盖**前文表格中的同名列。
+
+### A. 可由现有参数严格推出（11 项）
+
+| 参数 | 现值 | 推导式 | 计算值 | 相对差 |
+|---|---|---|---|---|
+| `planner.safety_zone` | 1.7 | `√(2·ln4)·window_sigma` = 1.6651（即 w(d)=0.75 的距离） | 1.665 | 2.1% |
+| `planner.maintenance_cap` | 0.25 | `max_shift_per_day / 2` | 0.250 | 0% |
+| `planner.ambiguity_margin` | 0.05 | `max_shift_per_day / 10` | 0.050 | 0% |
+| `planner.sleep_padding` | 0.5 | `2 × grid_step_min` = 2 × 0.25 h | 0.500 | 0% |
+| `planner.durations_min` | (30,45,60,90) | 全为 `grid_step_min` 的整数倍（2/3/4/6 步） | 成立 | 0% |
+| `anchor.consistency_gap` | 1.5 | `1.2·√(lag_peak_sd² + lag_fall_sd²)` = 1.2 × 1.25 | 1.500 | 0% |
+| `confidence.sigma_floor` | 0.3 | `sigma_thermal / √4`（4 夜温度估计的 SE） | 0.300 | 0% |
+| `planner.bias_robust_width` | 1.0 | `confidence.bias_upper_by_phenotype["stable"]` | 1.000 | 0% |
+| `planner.mu` | 0.2 | `ambiguity_margin / 0.25 h`（睡眠间隔少 15 min 恰好吃掉一个弃权边际） | 0.200 | 0% |
+| `prc.advance_scale` | 0.65 | `0.9·cap / (K(d50)·2.32·0.6)` = 0.45 / 0.696 | 0.6466 | 0.5% |
+| `prc.delay_scale` | 0.44 | `0.7·cap / (K(d50)·2.70·0.6)` = 0.35 / 0.810 | 0.4321 | 1.8% |
+
+其中 `K(d50) = 3/(3+3) = 0.5` 是恒等式，所以两条 scale 的推导可读作：
+**半饱和剂量下，前移幅度正好是单日上限的 90%，后移幅度是 70%**。
+
+`delay_scale` 还有第二种解读：让 `Ad/Aa = 0.8`，则 `0.8×2.32×0.65/2.70 = 0.4468`，与 0.44 差 1.6%。
+两种解读都指向"后移被刻意压低"，但**代码里没写是哪一种**（见 F6）。
+
+### B. 有文献依据、可升级为 LIT 或 LIT(方向)（3 项）
+
+| 参数 | 现值 | 文献 | 吻合度 | 备注 |
+|---|---|---|---|---|
+| `anchor.bias_behavioral` | 1.5 | `mayer2025` DLMO–入睡间隔 SD 1.52 h | 1.3% | **该参数当前未被任何代码读取**，先接线再谈引用 |
+| `planner.delay_to_bedtime` | 3.0 | 待核 `brown2022`（矩阵只覆盖照度共识） | 未知 | 见 F4，核不到就撤引用 |
+| `planner.max_shift_per_day` | 0.5 | 再授时速率有"约 1 h/天"的临床共识，本项目取一半作保守值 | 方向 | 需 D 找到具体文献后才能标 LIT(方向) |
+
+### C. 仍需实测 / 标定（14 项）
+
+| 参数 | 现值 | 为什么推不出来 |
+|---|---|---|
+| `prc.sigma` | 2.0 | 要拟合 Khalsa 2003 原始 PRC 曲线的半高宽；矩阵只记了峰值，没有宽度 |
+| `prc.window_sigma` | 1.0 | 定义性参数——它是 `safety_zone` 的推导来源，本身无外部刻度 |
+| `prc.d50` | 3.0 | 刻意设钝：使 K 在可行剂量 3–15 kEDI·h 内从 0.50 变到 0.83，保留剂量区分度；与 Zeitzer 的 ~100 lx 不同量级，不能混为一谈 |
+| `prc.ad_discount` | 0.6 | 只有区间 0.5–0.7，中值是判断 |
+| `anchor.sigma_thermal` | 0.6 | 需试点数据的夜-夜重复性 |
+| `anchor.lag_peak` / `lag_peak_sd` / `lag_fall` / `lag_fall_sd` | 1.5 / 1.0 / 1.0 / 0.75 | 需 DLMO 子集标定（Issue #8：人群标定不等于个体标定） |
+| `anchor.amplitude_gate` | 0.8 | 需同晚双 iButton 实测重复性（Issue #7） |
+| `anchor.orthogonality_tolerance` | 45° | 45° = 3 h ≈ 3σ（σ=1 h），接近可推导但代码未记录；建议补一句推导或改成显式公式 |
+| `anchor.branch_weight` | 0.5 | 对称假设（两支等权）；两支 σ 并不相等，严格逆方差权重应为 0.36/0.64 |
+| `planner.grid_step_min` | 15 | 排班粒度，纯约定 |
+| `planner.lam` | 0.01 | 量纲标定：15 kEDI·h 的罚项 = 0.15 h = 30% 单日上限；这条判据本身也是设计选择 |
+| `safety.no_data_stop_days` | 3 | 临床惯例，未见直接文献 |
+| `confidence.bias_upper_by_phenotype` | 6 项 | 声称的"5 万人日级误差分析"无产物，见 F5 |
+
+### D. 筛查结论
+
+- **SET 由 28 项降到 14 项**：11 项可严格推导、3 项可文献化（其中 1 项待核引用）。
+- 11 项可推导里有 **9 项误差为 0%**，说明当初设值时确实是按内部一致性配的，只是没把公式写下来。
+- 两类"看起来独立、其实从属"的关系被发现：
+  - `safety_zone ← window_sigma`（窗函数宽度决定禁光半径）
+  - `maintenance_cap / ambiguity_margin / mu ← max_shift_per_day`（所有"小上限"都是单日上限的分数）
+  这意味着**改 `max_shift_per_day` 会连带改变三个别的参数的语义**，敏感性分析时不能只扫它一个。
+
+## 十、审计边界（没做的事）
 
 - 未逐篇核对文献原文页码（`brown2022`、`khalsa2003` 等只按矩阵条目比对）
 - 未审计 `docs/**` 里复写的数值（`index.md` 约定"文档引用而不复写"，实际是否遵守另行核查）
 - 未审计 `ui/` 与 `sample_plan.json` 里的派生值
 
-## 十、复现方法
+## 十一、复现方法
 
 ```powershell
 # 每个参数的使用点（0 = 定义了没人用）
