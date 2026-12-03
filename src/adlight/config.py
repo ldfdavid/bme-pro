@@ -127,14 +127,6 @@ class AnchorParams:
     sigma_behavioral: float = 1.45
     """行为锚单夜随机误差，h。取 Mayer 2025 体动预测 MAE 1.4 与
     DLMO-入睡 SD 1.52 的量级。"""
-    bias_behavioral: float = 1.5
-    """行为锚与 CBTmin 的系统偏倚群体 SD，h。**该量不可由行为族内部观测**。
-
-    SET，**不挂文献**：Mayer 2025 的 DLMO–入睡 SD 1.52 h 是同一族内的离散度，
-    不是「行为锚相对 CBTmin 的偏倚」，数值接近只是巧合，不能当出处。
-    当前无任何代码读取点（见 param-provenance.md F1）。
-    """
-
     sigma_thermal: float = 0.6
     """温度锚单夜随机误差，h（SET，待试点实测）。
 
@@ -163,13 +155,6 @@ class AnchorParams:
 
     推导：两分支各带 SD，差值的 SD = √(lag_peak_sd² + lag_fall_sd²) = √(1.0²+0.75²) = 1.25 h。
     取 1.2 SE 作判据（与分型用的 1.2 SE 同口径）→ 1.2 × 1.25 = 1.50 h，与现值一致。
-    """
-    orthogonality_tolerance: float = 45.0
-    """远端与近端 24 h 谐波相位差应接近 180°，容差 度（SET，**半推导、当前未使用**）。
-
-    45° 在 24 h 周期上等于 3.0 h；若两通道相位估计的 σ ≈ 1 h，3 h ≈ 3σ。
-    即"偏离正交超过 3 个标准差才判通道接反"。但代码里没有写出这个换算，
-    也没有任何读取点（F1）——建议补上推导或改成显式表达式。
     """
     amplitude_gate: float = 0.8
     """DPG 峰谷差低于此值判效应器增益不足，°C（SET，无一手数据）。
@@ -253,11 +238,6 @@ class PlannerParams:
 
     = max_shift_per_day / 2。维持模式下只做一半，保证"不确定性高时不推激进方案"。
     """
-    maintenance_ratio: float = 0.8
-    """偏移达分型阈值的此比例即进维持模式（SET，**当前未使用**）。
-
-    取 0.8 是给"接近阈值但尚未越线"留 20% 余量；但主线实际用
-    `bias_robust_width`（按不确定度）判维持，这个值没有任何读取点（F1）。"""
     max_executable_dose: float = 1.5
     """单次脉冲可执行剂量上限，kEDI·h（SET，**由 d50 与单日上限反推**）。
 
@@ -300,14 +280,13 @@ class PlannerParams:
 
 @dataclass(frozen=True)
 class SafetyParams:
-    """安全约束与限幅（对应 3.9 节）。"""
+    """安全约束与限幅（对应 3.9 节）。
 
-    max_shift_per_day: float = 0.5
-    """单日相移上限（**重复定义，当前未被读取**）。
-
-    与 planner.max_shift_per_day 同值同义；代码只读 planner 那份。
-    保留会让人误以为改这里会影响行为（F2）——建议删除或改为引用 planner 的值。
+    单日相移上限**不在这里重复定义**——唯一来源是
+    ``PlannerParams.max_shift_per_day``（2026-12-03 删除本类的同名字段，
+    见 docs/param-provenance.md F2）。
     """
+
     no_data_stop_days: int = 3
     """连续无有效夜数达到此值即转安全模式（SET，临床保守取值）。
 
