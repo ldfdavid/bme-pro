@@ -1,4 +1,4 @@
-"""命令行入口。
+﻿"""命令行入口。
 
     python -m bme_pro plan --demo --out ui/sample_plan.json
     python -m bme_pro plan --demo --no-thermal --bias 3.9
@@ -321,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
         default="auto",
         help="固有节律倾向：auto=按估计相位自动判；early/typical/late 手动指定",
     )
-    p_plan.add_argument("--scenario", default="delayed", help="delayed|advanced|stable|fragmented|auto")
+    p_plan.add_argument("--scenario", default="delayed", help="delayed|advanced|stable|fragmented|auto（仅演示用；真实数据路径不得覆盖分型）")
     p_plan.add_argument("--seed", type=int, default=42)
     p_plan.add_argument("--out", type=Path, default=None, help="写出 JSON（供 UI）")
     p_plan.add_argument("--quiet", action="store_true")

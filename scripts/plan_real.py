@@ -1,13 +1,19 @@
-﻿"""用真实数据（RESILIENT）生成方案卡片 —— A2 复核实证。
+﻿"""用真实数据（RESILIENT）生成方案卡片 —— A2 复核实证 + Issue 5 的数据驱动分型。
 
 数据不入库：用 ``--data`` 指向本机 ``Sleepmat_Watch_Data/`` 根目录。
 
-本脚本**只做一件事**：把「真实睡眠结构 → 行为锚 → 相位差 → 降级 → 方案」跑通，
-输出可复核的 JSON 卡片。刻意保持窄：
+与旧版的区别（Issue 5）
+----------------------
+分型的每个维度都由真实数据算，**没有写死值、没有 --scenario 覆盖**：
 
-- 只跑行为族锚点（数据无体温列）
-- 振幅维度不可用（无活动量派生），按「不触发低振幅型」处理，并在卡片里注明
-- 碎片化维度用睡眠效率 / WASO / 觉醒次数（可从睡眠分期算）
+| 维度 | 数据来源 |
+|---|---|
+| 方向 | 逐夜锚点 → ``offset / (σ_rand/√n)``，**只用随机误差判方向**，偏倚不参与分类 |
+| 碎片化 | ``Sleep_state`` 的睡眠效率 / WASO / 觉醒次数，阈值来自 ``gates.Baseline`` |
+| 低振幅 | ``ScanWatch_Steps`` 的日尺度相对振幅 RA = (M10−L5)/(M10+L5) |
+| 小睡 | 主睡段以外、时长 < 2 h 的睡眠块 |
+
+刻意保持窄：只用行为族锚点（数据无体温列），温度族不参与。
 
 用法::
 
@@ -19,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import statistics
 import sys
 from datetime import date
 from pathlib import Path
@@ -26,86 +33,159 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-import statistics  # noqa: E402
-
 from adlight.config import DEFAULT_CONFIG, bias_upper, target_cbtmin_clock  # noqa: E402
 from adlight.decision import planner  # noqa: E402
-from adlight.decision.gates import degrade  # noqa: E402
+from adlight.decision.features import m10_l5, nap_minutes, relative_amplitude  # noqa: E402
+from adlight.decision.gates import Baseline, degrade  # noqa: E402
 from adlight.decision.phenotyping import DirectionInput, FeatureInput, phenotype, strategy  # noqa: E402
 from adlight.sensing import anchors, readers  # noqa: E402
 from adlight.validation import error_budget  # noqa: E402
 
 
-def _night_rows(p: readers.Participant, tz: str):
-    """返回 (SleepNight 列表, 逐夜 WASO 分钟, 逐夜觉醒次数)。"""
+def _baseline_upper(values: list[float]) -> tuple[float, float]:
+    """返回 (中位数, 上界)。上界取四分位带上沿；样本不足时退回最大值。"""
+    if not values:
+        return 0.0, 0.0
+    b = Baseline()
+    for i, v in enumerate(values):
+        b.add(float(i), float(v))
+    point = b.point() or 0.0
+    band = b.band()
+    upper = band[1] if band else max(values)
+    return float(point), float(upper)
+
+
+def _blocks(state) -> list[tuple[object, object, float]]:
+    """把 epoch 级睡眠分期聚成块：(start, end, 时长h)，含小睡。"""
+    asleep = state[state["state_value"].between(1, 3)]
+    if asleep.empty:
+        return []
+    gaps = asleep["Start time"].diff().dt.total_seconds().fillna(1e9) > 3600
+    out = []
+    for _, g in asleep.assign(block=gaps.cumsum()).groupby("block"):
+        start, end = g["Start time"].min(), g["End time"].max()
+        out.append((start, end, (end - start).total_seconds() / 3600.0))
+    return out
+
+
+def _daily_activity(p: readers.Participant, tz: str) -> dict[object, float]:
+    """每个自然日的相对振幅 RA（数据不足的日子不返回）。"""
+    steps = p.steps(tz=tz)
+    if steps.empty:
+        return {}
+    steps = steps.assign(day=steps["Steps Timestamp"].dt.date, hour=steps["Steps Timestamp"].dt.hour)
+    per_day: dict[object, list[float]] = {}
+    for (day, _hour), v in steps.groupby(["day", "hour"])["Steps"].sum().items():
+        per_day.setdefault(day, []).append(float(v))
+    hourly: dict[object, list[float]] = {d: [0.0] * 24 for d in per_day}
+    for (day, hour), v in steps.groupby(["day", "hour"])["Steps"].sum().items():
+        hourly[day][int(hour)] = float(v)
+    out: dict[object, float] = {}
+    for day, bins in hourly.items():
+        m10, l5 = m10_l5(bins)
+        # L5 = 0 说明夜间步数全为 0，RA 被钉在 1.0（饱和），此时该维度不可用
+        if l5 <= 0:
+            continue
+        ra = relative_amplitude(bins)
+        if ra is not None:
+            out[day] = ra
+    return out
+
+
+def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG) -> dict:
     df = p.nights(tz=tz)
-    if df.empty:
-        return [], [], []
+    if df.empty or len(df) < 3:
+        return {"pid": p.pid, "error": f"有效夜数不足（{len(df)} < 3），无法估计相位"}
+
     state = p.sleep_state(tz=tz)
-    out, waso, awake_n = [], [], []
+    nights, waso, awake_n = [], [], []
     for _, r in df.iterrows():
         bed = (r["start"].hour + r["start"].minute / 60.0) % 24
         dur = float(r["duration_h"])
-        out.append(
-            anchors.SleepNight(
-                bed=bed,
-                wake=bed + dur,
-                sleep_efficiency=float(r["sleep_efficiency"]),
-            )
-        )
+        nights.append(anchors.SleepNight(bed=bed, wake=bed + dur, sleep_efficiency=float(r["sleep_efficiency"])))
         seg = state[(state["Start time"] >= r["start"]) & (state["End time"] <= r["end"])]
         wake_seg = seg[seg["state_value"] == 0]
         waso.append(float((wake_seg["End time"] - wake_seg["Start time"]).dt.total_seconds().sum()) / 60.0)
         awake_n.append(float(len(wake_seg)))
-    return out, waso, awake_n
-
-
-def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG) -> dict:
-    nights, waso, awake_n = _night_rows(p, tz)
-    if len(nights) < 3:
-        return {"pid": p.pid, "error": f"有效夜数不足（{len(nights)} < 3），无法估计相位"}
 
     est = anchors.behavioral_estimate(nights, cfg)
     bed_clock = anchors.circular_median([n.bed for n in nights])
     sleep_end = statistics.fmean(n.duration for n in nights)
 
-    # 相位差：估计 CBTmin − 目标基线（倾向自动判）
+    # 方向：分母用「逐夜估计的离散度」——个体随机波动，不含系统偏倚
+    # （用均值的标准误 σ/√n 会随夜数趋近 0，导致任何偏移都被判成 delayed）
+    per_night_cbt = [(n.wake - 2.0) % 24.0 for n in nights]
+    center = anchors.circular_median(per_night_cbt)
+    spread = (sum((((v - center + 12.0) % 24.0) - 12.0) ** 2 for v in per_night_cbt)
+              / max(len(per_night_cbt) - 1, 1)) ** 0.5
+    se_dir = max(spread, cfg.confidence.sigma_floor)
+
     tendency = planner.classify_tendency([est.cbtmin], cfg)
     offset = planner.phase_offset(est.cbtmin, tendency, cfg)
 
-    # SE：用逐夜睡眠中点的离散度作方向判别的不确定度（≥ sigma_floor）
-    mid_spread = anchors.sleep_midpoint(nights)[1]
-    se = max(mid_spread, cfg.confidence.sigma_floor)
+    # 碎片化：阈值来自正式基线
+    se_point, se_upper = _baseline_upper([n.sleep_efficiency for n in nights])
+    waso_point, waso_upper = _baseline_upper(waso)
+    awake_point, awake_upper = _baseline_upper(awake_n)
 
-    # 分型：碎片化维度用真实 SE/WASO/觉醒；振幅维度不可用 → 按基线处理
-    se_now = nights[-1].sleep_efficiency
-    se_base = statistics.median(n.sleep_efficiency for n in nights)
-    feat = FeatureInput(
-        sleep_efficiency=se_now,
-        sleep_efficiency_baseline=se_base,
-        waso_min=waso[-1],
-        waso_p90=statistics.quantiles(waso, n=10)[8] if len(waso) >= 5 else max(waso),
-        awakenings=awake_n[-1],
-        awakenings_p90=statistics.quantiles(awake_n, n=10)[8] if len(awake_n) >= 5 else max(awake_n),
-        nap_min=0.0,
-        nap_p90=90.0,
-        amplitude=1.0,          # 无活动量派生：设成与基线相同，刻意不触发低振幅型
-        amplitude_baseline=1.0,
+    # 小睡：主睡段以外、< 2 h 的块，按日聚合后取 90 分位
+    blocks = _blocks(state)
+    main_blocks = [(s, e) for s, e, dur in blocks if dur >= 2.0]
+    daily_naps: dict[object, float] = {}
+    for start, end, dur in blocks:
+        if dur >= 2.0:
+            continue
+        # 与主睡段重叠的短块是夜间碎片，不是小睡
+        if any(start < me and end > ms for ms, me in main_blocks):
+            continue
+        daily_naps[start.date()] = daily_naps.get(start.date(), 0.0) + dur * 60.0
+    nap_days = sorted(daily_naps.items())
+    nap_history = [v for _d, v in nap_days[:-1]] if len(nap_days) > 1 else []
+    nap_last = nap_days[-1][1] if nap_days else 0.0
+    nap_p90 = (
+        statistics.quantiles(nap_history, n=10)[8]
+        if len(nap_history) >= 5
+        else (max(nap_history) if nap_history else 0.0)
     )
-    ph, reasons = phenotype(DirectionInput(offset, se), feat)
+
+    # 低振幅：日尺度 RA，基线取前 7 个有效日，当前取最后 3 个有效日
+    ra_by_day = _daily_activity(p, tz)
+    ra_days = sorted(ra_by_day.items())
+    ra_base = statistics.median([v for _d, v in ra_days[:7]]) if len(ra_days) >= 7 else None
+    ra_now = statistics.median([v for _d, v in ra_days[-3:]]) if ra_days else None
+
+    feat = FeatureInput(
+        sleep_efficiency=nights[-1].sleep_efficiency,
+        sleep_efficiency_baseline=se_point,
+        waso_min=waso[-1],
+        waso_p90=waso_upper,
+        awakenings=awake_n[-1],
+        awakenings_p90=awake_upper,
+        nap_min=nap_last,
+        nap_p90=nap_p90,
+        # RA 只有"当前值与基线都可用"时才参与判断；否则两边同值，绝不误判下降
+        amplitude=ra_now if (ra_now is not None and ra_base is not None) else 1.0,
+        amplitude_baseline=ra_base if (ra_now is not None and ra_base is not None) else 1.0,
+    )
+    ph, reasons = phenotype(DirectionInput(offset, max(se_dir, cfg.confidence.sigma_floor)), feat)
 
     b = bias_upper(ph, cfg)
     sigma_rand = cfg.anchor.sigma_behavioral
     tau_sigma = error_budget.tau_sigma(b, sigma_rand, len(nights))
-
-    deg = degrade(missing_rate=0.0, tau_sigma=tau_sigma, bias_upper=b, sigma_random=sigma_rand, nights=len(nights))
+    deg = degrade(
+        missing_rate=0.0,
+        tau_sigma=tau_sigma,
+        bias_upper=b,
+        sigma_random=sigma_rand,
+        nights=len(nights),
+    )
 
     night = planner.NightContext(
         cbtmin=(est.cbtmin - bed_clock) % 24.0,
         sleep_end=round(sleep_end, 2),
         bed_clock=round(bed_clock, 2),
         phenotype=ph,
-        se_hours=round(se, 3),
+        se_hours=round(max(se_dir, cfg.confidence.sigma_floor), 3),
         offset=round(offset, 3),
         tau_sigma=round(tau_sigma, 3),
         degradation=deg.level,
@@ -117,16 +197,26 @@ def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG) -> dict:
         "n_nights": len(nights),
         "inputs": {
             "cbtmin_clock": round(est.cbtmin, 3),
-            "behavioral_sigma_h": round(est.sigma, 3),
             "bed_clock": round(bed_clock, 3),
             "sleep_end_h": round(sleep_end, 2),
-            "midpoint_spread_h": round(mid_spread, 3),
             "tendency": tendency,
             "target_baseline_clock": round(target_cbtmin_clock(tendency, cfg), 3),
             "offset_h": round(offset, 3),
+        },
+        "features": {
+            "direction_se_h": round(se_dir, 3),
+            "sleep_efficiency_last": round(nights[-1].sleep_efficiency, 3),
+            "sleep_efficiency_baseline": round(se_point, 3),
             "waso_min_last": round(waso[-1], 1),
+            "waso_upper": round(waso_upper, 1),
             "awakenings_last": awake_n[-1],
-            "amplitude_note": "无活动量派生，振幅维度按基线处理（不触发低振幅型）",
+            "awakenings_upper": round(awake_upper, 1),
+            "nap_min_last": round(nap_last, 1),
+            "nap_min_p90": round(nap_p90, 1),
+            "relative_amplitude": None if ra_now is None else round(ra_now, 4),
+            "relative_amplitude_baseline": None if ra_base is None else round(ra_base, 4),
+            "n_ra_days": len(ra_days),
+            "amplitude_note": None if (ra_now is not None and ra_base is not None) else "L5=0 或有效日不足（RA 饱和/覆盖不足），振幅维度不可用",
         },
         "phenotype": {"key": ph, "reasons": reasons, "strategy": strategy(ph)},
         "degradation": {"level": deg.level, "note": deg.note},
