@@ -68,6 +68,9 @@ def phenotype(direction: DirectionInput, f: FeatureInput) -> tuple[str, list[str
     if f.awakenings >= f.awakenings_p90:
         fragmented = True
         reasons.append("觉醒次数超本人 90 分位")
+    if f.nap_p90 > 0 and f.nap_min >= f.nap_p90:
+        fragmented = True
+        reasons.append("日间小睡超本人 90 分位")
 
     low_amp = f.amplitude <= f.amplitude_baseline - f.amplitude_baseline * 0.12
     if low_amp:
