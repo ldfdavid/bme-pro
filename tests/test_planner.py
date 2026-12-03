@@ -14,6 +14,7 @@ from adlight.decision.planner import (  # noqa: E402
     NightContext,
     bias_sensitivity,
     build_plan,
+    classify_tendency,
     phase_offset,
 )
 
@@ -112,6 +113,29 @@ class TestTargetBaseline(unittest.TestCase):
 
     def test_unknown_tendency_falls_back_to_typical(self):
         self.assertAlmostEqual(phase_offset(4.5, "whatever"), 1.0)
+
+
+class TestClassifyTendency(unittest.TestCase):
+    """固有倾向自动判定：圆周中位数 + 0.5 h 容忍带。"""
+
+    def test_typical_band_is_silent(self):
+        self.assertEqual(classify_tendency([3.2, 3.5, 3.8]), "typical")
+
+    def test_late_and_early(self):
+        self.assertEqual(classify_tendency([4.3, 4.4, 4.6]), "late")
+        self.assertEqual(classify_tendency([2.5, 2.6, 2.7]), "early")
+
+    def test_tolerance_is_inclusive(self):
+        # 恰好 0.5 h 仍算常态，不因边界值翻转
+        self.assertEqual(classify_tendency([4.0]), "typical")
+        self.assertEqual(classify_tendency([3.0]), "typical")
+
+    def test_wraps_across_midnight(self):
+        # 23:50 与 00:10 的中位数约 00:00 → 相对 03:30 明显偏早
+        self.assertEqual(classify_tendency([23.83, 0.17]), "early")
+
+    def test_empty_history_defaults_to_typical(self):
+        self.assertEqual(classify_tendency([]), "typical")
 
 
 class TestBiasSensitivity(unittest.TestCase):
