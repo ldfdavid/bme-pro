@@ -40,7 +40,7 @@
 |---|---|---|---|---|
 | `sigma_behavioral` | 1.45 | **LIT** | `mayer2025`：体动预测相位 MAE ≈1.4 h；DLMO–入睡间隔 SD 1.52 h | `anchors`、`error_budget`、`cli` |
 | `sigma_thermal` | 0.6 | **SET** | 温度锚单夜随机误差，待试点实测 | `thermal`、`cli` |
-| `lag_peak` | 1.5 | **SET** | DPG 夜间峰 → CBTmin 的先验滞后，须以 DLMO 子集标定（Issue #8 正在澄清"人群标定 ≠ 个体标定"） | `thermal` |
+| `lag_peak` | 1.5 | **SET** | DPG 夜间峰 → CBTmin 的先验滞后（即 Δ1），取先验区间 0–3 h 的中点。**人群标定只消系统偏移，个体标定本期不可行**（Issue #8 已澄清；见 ADR-0006 第 3 条） | `thermal` |
 | `lag_peak_sd` | 1.0 | **SET** | 同上，先验 SD | `thermal` |
 | `lag_fall` | 1.0 | **SET** | DPG 晨降沿 → CBTmin 的先验滞后 | `thermal` |
 | `lag_fall_sd` | 0.75 | **SET** | 同上 | `thermal` |
