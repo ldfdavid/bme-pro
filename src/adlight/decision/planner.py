@@ -122,6 +122,44 @@ class Plan:
 # --------------------------------------------------------------------------- #
 # 目标相移
 # --------------------------------------------------------------------------- #
+def _circular_median(hours: Iterable[float], period: float = 24.0) -> float:
+    """圆周中位数：先以第一样本为参考展开，取中位数，再折回一个周期。"""
+    vals = list(hours)
+    if not vals:
+        raise ValueError("empty")
+    ref = vals[0]
+    unwrapped = sorted(ref + ((v - ref + period / 2.0) % period) - period / 2.0 for v in vals)
+    mid = len(unwrapped) // 2
+    if len(unwrapped) % 2:
+        return unwrapped[mid] % period
+    return ((unwrapped[mid - 1] + unwrapped[mid]) / 2.0) % period
+
+
+def classify_tendency(
+    cbtmin_clocks: Iterable[float],
+    cfg: AppConfig = DEFAULT_CONFIG,
+) -> str:
+    """按既往 CBTmin 钟点判固有倾向：``early`` / ``typical`` / ``late``。
+
+    用**圆周中位数**而不是均值：跨午夜的样本（23:50 与 00:10）不会被拉偏。
+    只有与常态基线差超过 ``target.tendency_tolerance``（默认 0.5 h）才改档，
+    否则一律按常态——避免把测量噪声当成生理倾向。
+
+    注意输入应当是**干预前/长期**的相位样本。拿当前这一次估计去判倾向，
+    等于让基线跟着患者跑，会把真正需要纠正的偏移吃掉一部分。
+    """
+    vals = list(cbtmin_clocks)
+    if not vals:
+        return "typical"
+    med = _circular_median(vals)
+    delta = (med - cfg.target.cbtmin_clock_typical + 12.0) % 24.0 - 12.0
+    if delta > cfg.target.tendency_tolerance:
+        return "late"
+    if delta < -cfg.target.tendency_tolerance:
+        return "early"
+    return "typical"
+
+
 def phase_offset(
     estimated_clock: float,
     tendency: str = "typical",

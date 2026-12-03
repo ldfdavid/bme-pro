@@ -36,7 +36,7 @@ def assemble(
     bias: float | None = None,
     use_thermal: bool = True,
     offset: float | None = None,
-    tendency: str = "typical",
+    tendency: str = "auto",
     scenario: str = "delayed",
     seed: int = 42,
     cfg: AppConfig = DEFAULT_CONFIG,
@@ -74,6 +74,10 @@ def assemble(
     est = anchors.fuse(estimates, cfg)
 
     # --- 目标基线 → 相位差（未显式指定 offset 时由基线算）---
+    requested_tendency = tendency
+    if tendency == "auto":
+        # 自动化判倾向：用融合后的 CBTmin 作代理（真正的干预前病史由调用方传入）
+        tendency = planner.classify_tendency([est.cbtmin], cfg)
     baseline_clock = target_cbtmin_clock(tendency, cfg)
     if offset is None:
         offset = planner.phase_offset(est.cbtmin, tendency, cfg)
@@ -166,6 +170,7 @@ def assemble(
         },
         "target": {
             "tendency": tendency,
+            "requested": requested_tendency,
             "cbtmin_clock": round(baseline_clock, 3),
             "offset_hours": round(offset, 3),
             "note": "目标基线为 SET 参照（老年常态 03:30），相位差 = 估计 − 基线",
@@ -255,7 +260,8 @@ def render_text(p: dict[str, Any]) -> str:
     for t in p["anchors"]["thermal"]:
         add(f"  温度锚  {prc.hms(t['cbtmin_clock'])}  {t['method']}")
     tgt = p["target"]
-    add(f"  目标基线 {prc.hms(tgt['cbtmin_clock'])}（{tgt['tendency']}）→ 相位差 {tgt['offset_hours']:+.2f} h")
+    tag = tgt["tendency"] if tgt["requested"] == tgt["tendency"] else f"{tgt['requested']}→{tgt['tendency']}"
+    add(f"  目标基线 {prc.hms(tgt['cbtmin_clock'])}（{tag}）→ 相位差 {tgt['offset_hours']:+.2f} h")
     add("-" * 62)
     if plan["give_light"]:
         c = plan["clock"]
@@ -311,9 +317,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_plan.add_argument(
         "--tendency",
-        choices=("early", "typical", "late"),
-        default="typical",
-        help="患者固有节律倾向：自然偏早/常态/自然偏晚，决定目标基线",
+        choices=("auto", "early", "typical", "late"),
+        default="auto",
+        help="固有节律倾向：auto=按估计相位自动判；early/typical/late 手动指定",
     )
     p_plan.add_argument("--scenario", default="delayed", help="delayed|advanced|stable|fragmented|auto")
     p_plan.add_argument("--seed", type=int, default=42)

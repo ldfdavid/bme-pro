@@ -208,6 +208,8 @@ class TargetParams:
     """自然偏早型目标 CBTmin，钟点 h（02:45）。SET。"""
     cbtmin_clock_late: float = 4.25
     """自然偏晚型目标 CBTmin，钟点 h（04:15）。SET。"""
+    tendency_tolerance: float = 0.5
+    """判偏早/偏晚的门槛：与常态基线相差超过此值才改档，h（SET）。"""
 
 
 @dataclass(frozen=True)
