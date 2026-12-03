@@ -9,7 +9,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from adlight.decision import planner  # noqa: E402
-from adlight.decision.planner import NightContext, bias_sensitivity, build_plan  # noqa: E402
+from adlight.decision.planner import (  # noqa: E402
+    NightContext,
+    bias_sensitivity,
+    build_plan,
+    phase_offset,
+)
 
 
 def night(**kw) -> NightContext:
@@ -81,6 +86,31 @@ class TestConstraints(unittest.TestCase):
     def test_dose_within_executable_limit(self):
         p = build_plan(night())
         self.assertLessEqual(p.dose, planner.MAX_EXECUTABLE_DOSE)
+
+
+class TestTargetBaseline(unittest.TestCase):
+    """目标基线 → 相位差：正为延迟，负为前移，跨午夜不产生歧义。"""
+
+    def test_on_baseline_is_zero(self):
+        self.assertAlmostEqual(phase_offset(3.5), 0.0)
+
+    def test_later_than_baseline_is_positive(self):
+        self.assertAlmostEqual(phase_offset(4.5), 1.0)
+        self.assertAlmostEqual(phase_offset(2.5), -1.0)
+
+    def test_wraps_across_midnight(self):
+        # 00:30 相对 03:30 应为 -3 h，而不是 +21 h
+        self.assertAlmostEqual(phase_offset(0.5), -3.0)
+        # 23:48 相对 03:30 应为 -3.7 h
+        self.assertAlmostEqual(phase_offset(23.8), -3.7)
+
+    def test_tendency_shifts_baseline(self):
+        # 同一估计钟点，偏早型基线更早 → 相位差更偏"延迟"
+        self.assertAlmostEqual(phase_offset(3.5, "early"), 0.75)
+        self.assertAlmostEqual(phase_offset(3.5, "late"), -0.75)
+
+    def test_unknown_tendency_falls_back_to_typical(self):
+        self.assertAlmostEqual(phase_offset(4.5, "whatever"), 1.0)
 
 
 class TestBiasSensitivity(unittest.TestCase):

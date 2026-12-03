@@ -28,7 +28,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import Any, Iterable
 
-from ..config import DEFAULT_CONFIG, AppConfig
+from ..config import DEFAULT_CONFIG, AppConfig, target_cbtmin_clock
 from . import prc_model as prc
 
 MAX_EXECUTABLE_DOSE = 15.0
@@ -122,6 +122,23 @@ class Plan:
 # --------------------------------------------------------------------------- #
 # 目标相移
 # --------------------------------------------------------------------------- #
+def phase_offset(
+    estimated_clock: float,
+    tendency: str = "typical",
+    cfg: AppConfig = DEFAULT_CONFIG,
+) -> float:
+    """相位差 = 估计 CBTmin 钟点 − 目标基线钟点（h，正为延迟）。
+
+    目标基线来自 ``config.TargetParams``：老年常态 03:30，自然偏早 02:45，
+    自然偏晚 04:15。结果取 (-12, +12]，跨午夜也不产生歧义。
+
+    这是「患者比基线晚多少」，所以 ``target_shift`` 要对它取反，得到
+    「应该往哪个方向、移动多少」（正 = 延迟，负 = 前移）。
+    """
+    baseline = target_cbtmin_clock(tendency, cfg)
+    return (estimated_clock - baseline + 12.0) % 24.0 - 12.0
+
+
 def target_shift(night: NightContext, cfg: AppConfig = DEFAULT_CONFIG) -> tuple[float, str]:
     """由分型与偏移量给出目标相移（h，正为延迟）。
 
