@@ -1,0 +1,191 @@
+﻿<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>计划 · 准闭环自适应光疗系统</title>
+<meta name="description" content="十二月排期：已完成与未完成项、四周甘特、关键节点与风险依赖。">
+<meta name="color-scheme" content="dark">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0c10'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e0a250' stroke-width='2' stroke-dasharray='28 8'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%23e0a250'/%3E%3C/svg%3E">
+</head>
+<body data-page="plan">
+<a class="skip" href="#main">跳到正文</a>
+<div class="progress" aria-hidden="true"><i></i></div>
+
+<aside class="rail" id="rail">
+  <a class="brand" href="../../index.html" aria-label="返回总览">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span>
+      <span class="brand-name">准闭环光疗</span>
+      <span class="brand-sub">BME1101 · MIDTERM</span>
+    </span>
+  </a>
+  <div id="railBody"></div>
+  <div class="rail-foot">
+    <div class="legend">
+      <span><i class="dot ok"></i>已成页</span>
+      <span><i class="dot soon"></i>待建接口</span>
+    </div>
+    总站已成页；分支按卡片上的状态推进，路径见各卡片。
+  </div>
+</aside>
+<button class="scrim" id="scrim" hidden aria-label="关闭目录"></button>
+
+<header class="topbar">
+  <a class="brand" href="../../index.html">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-name">准闭环光疗</span>
+  </a>
+  <button class="tb-btn" id="menuBtn" aria-expanded="false" aria-controls="rail">目录</button>
+</header>
+
+<main id="main">
+  <div class="wrap subpage">
+    <a class="back" href="../../index.html">← 返回总览</a>
+
+    <header class="page-head">
+      <p class="eyebrow">06 / PLAN · 计划</p>
+      <h1>十二月还剩四周：<br>从决策规格到可复现的流程</h1>
+      <p class="lead">中期交的是规格——可以实现、可以评审。剩下四周把它跑成代码与一条误差曲线，再做出一版照护者终端原型；终稿与答辩按院系时间表走。</p>
+      <div class="chips">
+        <span class="chip"><b>当前</b>规格已完成</span>
+        <span class="chip"><b>关键路径</b>相位估计 → 反解 → 缺失注入</span>
+        <span class="chip warn"><b>风险</b>PRC 参数无外部标定</span>
+      </div>
+    </header>
+
+    <!-- ---------------------------------------------------------- 7.1 -->
+    <section class="blk" id="status">
+      <span class="blk-idx">6.1 / STATUS</span>
+      <h2>已完成 / 未完成</h2>
+      <p class="lead">已完成的是决策层；未完成的全部落在“观测质量”与“外部标定”上——它们不改变架构，但决定结论能说多硬。</p>
+
+      <div class="prog">
+        <div>
+          <ul class="plist done">
+            <h3>已完成 / DONE</h3>
+            <li><span class="mk">✓</span><span>四层架构与接口定义</span></li>
+            <li><span class="mk">✓</span><span>两道门的判据与统计量</span></li>
+            <li><span class="mk">✓</span><span>三维分型判据（方向 × 连续性 × 振幅）</span></li>
+            <li><span class="mk">✓</span><span>PRC 形式与带约束的反解流程</span></li>
+            <li><span class="mk">✓</span><span>夜间三级确认与容错降级规则</span></li>
+            <li><span class="mk">✓</span><span>状态机 S0–S7 与阈值表</span></li>
+            <li><span class="mk">✓</span><span>验证方案与指标定义</span></li>
+          </ul>
+        </div>
+        <div>
+          <ul class="plist todo">
+            <h3>未完成 / OPEN</h3>
+            <li><span class="mk">○</span><span>PRC 三组参数（峰位、幅值、半饱和剂量）的文献标定 <i>— 现为设定值</i></span></li>
+            <li><span class="mk">○</span><span>睡眠中点系统偏移的 DLMO 标定子集 <i>— 本阶段已知缺口</i></span></li>
+            <li><span class="mk">○</span><span>原始信号链、双点皮温与眼位剂量计 <i>— 改进方向，不占主线</i></span></li>
+            <li><span class="mk">○</span><span>“误差—缺失率”曲线与 P1–P3 方向性结论 <i>— 12 月上旬</i></span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------------- 7.2 -->
+    <section class="blk" id="timeline">
+      <span class="blk-idx">6.2 / SCHEDULE</span>
+      <h2>四周排期</h2>
+      <p class="lead">关键路径是“相位估计 → 反解 → 缺失注入 → 曲线”；终端原型与敏感性分析并行，不占关键路径。</p>
+
+      <div class="gantt">
+        <div class="gantt-head">
+          <span>任务</span><span>12/01–07</span><span>12/08–14</span><span>12/15–21</span><span>12/22–28</span>
+        </div>
+        <div class="gantt-row">
+          <span class="g-name">相位估计与处方反解</span>
+          <i class="bar" style="grid-column:2 / 4"></i>
+        </div>
+        <div class="gantt-row">
+          <span class="g-name">缺失注入实验</span>
+          <i class="bar" style="grid-column:3 / 4"></i>
+        </div>
+        <div class="gantt-row">
+          <span class="g-name">误差—缺失率曲线</span>
+          <i class="bar" style="grid-column:3 / 5"></i>
+        </div>
+        <div class="gantt-row">
+          <span class="g-name">照护者终端原型</span>
+          <i class="bar alt" style="grid-column:4 / 6"></i>
+        </div>
+        <div class="gantt-row">
+          <span class="g-name">PRC 敏感性分析</span>
+          <i class="bar alt" style="grid-column:4 / 6"></i>
+        </div>
+        <div class="gantt-row">
+          <span class="g-name">10 页终稿 / 口头答辩</span>
+          <span class="g-note">12 / 25 交稿　·　12 / 28 答辩（每人 5 min + 问答 3 min）</span>
+        </div>
+      </div>
+
+      <div class="timeline">
+        <div class="tl">
+          <time>12 / 14</time>
+          <h4>代码与曲线</h4>
+          <p>相位估计、处方反解跑通；缺失注入实验完成，出第一版误差—缺失率曲线。</p>
+        </div>
+        <div class="tl">
+          <time>12 / 21</time>
+          <h4>原型与敏感性</h4>
+          <p>照护者终端高保真界面与交互原型；PRC 0.5× / 1× / 2× 敏感性分析。</p>
+        </div>
+        <div class="tl">
+          <time>12 / 25</time>
+          <h4>终稿</h4>
+          <p>10 页终稿提交。</p>
+        </div>
+        <div class="tl">
+          <time>12 / 28</time>
+          <h4>口头答辩</h4>
+          <p>每人 5 分钟，问答 3 分钟。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------------- 7.3 -->
+    <section class="blk" id="risks">
+      <span class="blk-idx">6.3 / RISKS</span>
+      <h2>风险与依赖</h2>
+      <p class="lead">四条风险里，前两条决定结论的措辞，后两条决定能不能按时交。</p>
+
+      <div class="risks">
+        <div class="risk">
+          <span class="rt">人群迁移性</span>
+          <p>验证队列为英国东南部多病共存老年人，以 ACE-III 刻画认知、无 AD 临床诊断；Brown 等的照度推荐值以 18–55 岁健康成人为对象。</p>
+          <span class="rm">对策 · 结论限“可行性”，外推边界写进验证页</span>
+        </div>
+        <div class="risk">
+          <span class="rt">PRC 参数无标定</span>
+          <p>峰位、幅值、半饱和剂量均为设定值；睡眠中点与生理相位的偏移也未实测。</p>
+          <span class="rm">对策 · 三档敏感性分析，只给方向性结论</span>
+        </div>
+        <div class="risk">
+          <span class="rt">数据链路无光照列</span>
+          <p>数据集没有光照与原始加速度，本期闭环只能闭合在决策层内部。</p>
+          <span class="rm">对策 · 相移代理量只作描述，不归因于光</span>
+        </div>
+        <div class="risk">
+          <span class="rt">工期</span>
+          <p>四个人的时间同时压在代码、图表与展示上；网站和示意图最容易失控。</p>
+          <span class="rm">对策 · 静态站 + 一份配置，不做后台与构建链</span>
+        </div>
+      </div>
+    </section>
+
+    <nav class="next-links">
+      <a href="../../slot.html?b=validation">上一支 <b>05 验证</b>（接口预留）</a>
+      <a href="../../slot.html?b=appendix">附录（接口预留）</a>
+      <a href="../../index.html">返回总览</a>
+    </nav>
+  </div>
+</main>
+
+<script src="../../assets/site.config.js"></script>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

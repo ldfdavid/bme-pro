@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>今日 · 控制面板</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0c10'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e0a250' stroke-width='2' stroke-dasharray='28 8'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%23e0a250'/%3E%3C/svg%3E">
+</head>
+<body class="demo-body">
+<header class="demo-bar">
+  <a class="demo-back" href="../../index.html">← 返回总览</a>
+  <span class="demo-title"><span class="demo-kicker">TODAY</span>今日</span>
+  <span class="demo-tag" id="dataState">待输入</span>
+</header>
+
+<main class="today">
+  <p class="sample-note" id="sampleNote" hidden>示例数据 · 非真实记录 · <a href="?">回到空状态</a></p>
+
+  <div class="today-head">
+    <h1>今日</h1>
+    <p class="today-date" id="todayDate">等待数据</p>
+  </div>
+
+  <section class="advice" id="advice">
+    <div class="advice-head">
+      <span class="a-kicker">ADVICE</span>
+      <h2>今日建议</h2>
+      <span class="a-state" id="adviceState">待输入</span>
+    </div>
+    <div class="advice-body" id="adviceBody">
+      <span class="a-empty">等待数据输入 · 有数据后自动生成</span>
+    </div>
+  </section>
+
+  <section class="metrics" id="metrics" aria-label="今日数据"></section>
+
+  <!-- 输入与光照控制（不封装，直接一行一行） -->
+  <section class="io" id="io" aria-label="今日输入与光照控制">
+    <div class="io-head">
+      <span class="io-kicker">INPUT · CONTROL</span>
+      <span class="io-hint">手填 · 仅本地，不并入基线</span>
+    </div>
+
+    <div class="io-field" id="fieldState">
+      <div class="io-line">
+        <label class="io-k" for="ptState">患者状态</label>
+        <input class="io-input" id="ptState" type="text" autocomplete="off"
+               placeholder="如：夜间觉醒 2 次" aria-describedby="msgState">
+      </div>
+      <p class="io-msg" id="msgState" role="alert" hidden></p>
+    </div>
+
+    <div class="io-field" id="fieldMed">
+      <div class="io-line">
+        <label class="io-k" for="medDose">用药量</label>
+        <input class="io-input" id="medDose" type="text" autocomplete="off"
+               placeholder="如：多奈哌齐 5 mg" aria-describedby="msgDose">
+      </div>
+      <p class="io-msg" id="msgDose" role="alert" hidden></p>
+    </div>
+
+    <div class="io-switch-line">
+      <span class="io-k">光照</span>
+      <button class="switch" id="lightSwitch" type="button" role="switch" aria-checked="false" aria-label="光照开关">
+        <span class="knob"></span>
+      </button>
+      <span class="io-state" id="lightState">已关闭</span>
+    </div>
+
+    <div class="io-axis">
+      <label class="io-k" for="intensity">强度</label>
+      <div class="io-track">
+        <input class="range" id="intensity" type="range" min="0" max="10" step="0.1" value="7">
+        <div class="io-scale"><span>0</span><span>2.5</span><span>5</span><span>7.5</span><span>10 klx</span></div>
+      </div>
+      <span class="io-val" id="intensityVal">7.0 klx</span>
+    </div>
+
+    <div class="io-axis">
+      <label class="io-k" for="kelvin">光色</label>
+      <div class="io-track">
+        <input class="range range-color" id="kelvin" type="range" min="2000" max="6500" step="100" value="4000">
+        <div class="io-scale"><span>2000 K</span><span>4000</span><span>6500</span></div>
+      </div>
+      <span class="io-val"><i class="io-swatch" id="kelvinSwatch"></i><span id="kelvinVal">4000 K</span></span>
+    </div>
+
+    <p class="io-note">这里是直接控制，不经过处方门控。夜间给光仍须走 03 方案的三级确认；单日相移上限 0.5 h 不受此处影响。</p>
+  </section>
+
+  <!-- 输入与图表之间：导出记录 -->
+  <div class="export-row">
+    <div class="export-copy">
+      <span class="ex-k">EXPORT · RECORD</span>
+      <span class="ex-hint">今日指标、建议、手填内容、光照设置与操作时间线，一个 JSON</span>
+    </div>
+    <button class="btn-export" id="exportRecord" type="button">导出记录 JSON</button>
+  </div>
+
+  <section class="card chart-card">
+    <div class="card-head">
+      <h2>近 15 日 · 睡眠中点</h2>
+      <div class="legend">
+        <span><i class="lg-base"></i>基线</span>
+        <span><i class="lg-band"></i>±1.2 SE</span>
+        <span><i class="lg-today"></i>今日</span>
+      </div>
+    </div>
+    <div class="chart-wrap" id="chartWrap">
+      <svg id="chart" viewBox="0 0 880 360" role="img" aria-label="近 15 日睡眠中点曲线"></svg>
+      <p class="chart-empty" id="chartEmpty">还没有数据 · 接入后这里会画出 14 日基线 + 今日</p>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="card-foot">单位：本地时间。点＝每日睡眠中点（设备侧分期）；虚线＝14 日常态基线中位数；色带＝±1.2 SE（本人尺子）。</div>
+  </section>
+
+  <!-- 图表下方：导出图表 -->
+  <div class="export-row">
+    <div class="export-copy">
+      <span class="ex-k">EXPORT · CHART</span>
+      <span class="ex-hint">本页每张图各出一份：PNG（2× 位图）+ 该图的数据 JSON</span>
+    </div>
+    <button class="btn-export" id="exportCharts" type="button">导出图表</button>
+  </div>
+
+  <p class="page-foot">数据来源：仿真接口，未接入真实记录。<a href="?sample=1">查看示例数据</a></p>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog class="io-dialog" id="ioDialog" aria-labelledby="dlgTitle">
+  <h3 id="dlgTitle">数值看起来异常</h3>
+  <p id="dlgBody"></p>
+  <div class="dlg-actions">
+    <button class="btn-ghost" id="dlgRetry" type="button">输错了，重输</button>
+    <button class="btn-primary" id="dlgConfirm" type="button">确认导入</button>
+  </div>
+</dialog>
+
+<script src="data.js"></script>
+<script src="today.js"></script>
+<script src="io.js"></script>
+<script src="export.js"></script>
+</body>
+</html>

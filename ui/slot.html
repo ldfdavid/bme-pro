@@ -1,0 +1,84 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接口占位 · 准闭环自适应光疗系统</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0c10'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e0a250' stroke-width='2' stroke-dasharray='28 8'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%23e0a250'/%3E%3C/svg%3E">
+</head>
+<body data-page="background">
+<a class="skip" href="#main">跳到正文</a>
+<div class="progress" aria-hidden="true"><i></i></div>
+
+<aside class="rail" id="rail">
+  <a class="brand" href="index.html" aria-label="返回总览">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span>
+      <span class="brand-name">准闭环光疗</span>
+      <span class="brand-sub">BME1101 · MIDTERM</span>
+    </span>
+  </a>
+  <div id="railBody"></div>
+  <div class="rail-foot">
+    <div class="legend">
+      <span><i class="dot ok"></i>已写满</span>
+      <span><i class="dot soon"></i>待建接口</span>
+    </div>
+    总站已成页；分支按卡片上的状态推进，路径见各卡片。
+  </div>
+</aside>
+<button class="scrim" id="scrim" hidden aria-label="关闭目录"></button>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-name">准闭环光疗</span>
+  </a>
+  <button class="tb-btn" id="menuBtn" aria-expanded="false" aria-controls="rail">目录</button>
+</header>
+
+<main id="main">
+  <div class="wrap slotpage">
+    <a class="back" href="index.html">← 返回总览</a>
+
+    <div id="slot">
+      <div class="slot-head">
+        <p class="eyebrow">SLOT · 接口占位</p>
+        <h1><span class="no" data-idx>01</span><span data-title>背景与动机</span></h1>
+        <p class="lead" data-q>这一支要回答的问题。</p>
+      </div>
+
+      <div class="slot-meta">
+        <div><span>STATUS</span><b>接口预留 · 正文未建</b></div>
+        <div><span>RESERVED PATH</span><code data-path>/modules/background/</code></div>
+        <div><span>OWNER</span><b data-owner>负责人 D</b></div>
+      </div>
+
+      <div class="slot-body">
+        <h2>这一页要装什么</h2>
+        <ol class="outline" data-outline></ol>
+
+        <div class="notice">
+          <h3>接入约定 / CONTRACT</h3>
+          <ol>
+            <li>子页放在 <code>/modules/&lt;id&gt;/</code>，入口文件名 <code>index.html</code>；资源引用一律相对：<code>../../assets/…</code>。</li>
+            <li>子页不画顶栏、侧栏、面包屑与页脚——导航由总站生成，子页只提供正文。</li>
+            <li>不引第二套字体与 reset，不写全局 <code>body</code>／<code>h1</code>／<code>*</code> 选择器。</li>
+            <li>做完后把 <code>assets/site.config.js</code> 里该节点的 <code>status</code> 改为 <code>"ready"</code>，并把卡片 <code>href</code> 指向真实路径。</li>
+          </ol>
+        </div>
+
+        <p class="note-line">本页只是槽位：确认“从大站能进、能回、样式一致”之后，子站正文直接替换这里；总站的 <span style="font-family:var(--mono);font-size:12.5px">/modules/&lt;id&gt;/</span> 路径保持不变。</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="assets/site.config.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

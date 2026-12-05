@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>系统方案 · 准闭环自适应光疗系统</title>
+<meta name="description" content="系统方案：为什么把控制量选成时点、四层怎么组织、PRC 反问题怎么解，以及尚未展开的四块判据。">
+<meta name="color-scheme" content="dark">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0c10'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e0a250' stroke-width='2' stroke-dasharray='28 8'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%23e0a250'/%3E%3C/svg%3E">
+</head>
+<body data-page="architecture">
+<a class="skip" href="#main">跳到正文</a>
+<div class="progress" aria-hidden="true"><i></i></div>
+
+<aside class="rail" id="rail">
+  <a class="brand" href="../../index.html" aria-label="返回总览">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span>
+      <span class="brand-name">准闭环光疗</span>
+      <span class="brand-sub">BME1101 · MIDTERM</span>
+    </span>
+  </a>
+  <div id="railBody"></div>
+  <div class="rail-foot">
+    <div class="legend">
+      <span><i class="dot ok"></i>已成页</span>
+      <span><i class="dot soon"></i>待建接口</span>
+    </div>
+    总站已成页；分支按卡片上的状态推进，路径见各卡片。
+  </div>
+</aside>
+<button class="scrim" id="scrim" hidden aria-label="关闭目录"></button>
+
+<header class="topbar">
+  <a class="brand" href="../../index.html">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-name">准闭环光疗</span>
+  </a>
+  <button class="tb-btn" id="menuBtn" aria-expanded="false" aria-controls="rail">目录</button>
+</header>
+
+<main id="main">
+  <div class="wrap subpage">
+    <a class="back" href="../../index.html">← 返回总览</a>
+
+    <header class="page-head">
+      <p class="eyebrow">03 / SYSTEM · 系统方案</p>
+      <h1>把“什么时候给光”<br>变成一个可计算的问题</h1>
+      <p class="lead">本项目不评价光疗的临床疗效，只讨论一个工程问题：给定一次晨间脉冲，什么时候给、给多少，才不至于把相位推反。本页既是这一支的入口，也是它的正文。</p>
+      <div class="chips">
+        <span class="chip"><b>阶段</b>中期 · 决策规格</span>
+        <span class="chip"><b>闭环</b>闭合于决策层内部</span>
+        <span class="chip warn"><b>声明</b>非临床结论</span>
+      </div>
+    </header>
+
+    <!-- ---------------------------------------------------------- 3.1 -->
+    <section class="blk" id="design">
+      <span class="blk-idx">3.1 / DESIGN RATIONALE</span>
+      <h2>为什么把控制量选成“时点”</h2>
+      <p class="lead">光疗有效，但只是小到中等；强度、光谱、时长的个体化既缺依据、边际收益也有限。唯一在文献里有共识、又直接决定相移方向的参数，是给光的时点。</p>
+
+      <div class="cells">
+        <div class="cell">
+          <span class="n">01 / 靶点</span>
+          <h3>节律紊乱是独立的干预靶点</h3>
+          <p>夜间频繁觉醒、日间嗜睡、活动节律振幅下降，傍晚至夜间出现激越与游走；节律系统本身受 AD 病理累及，与认知功能互为因果。它不是认知症状的附属表现。</p>
+          <p class="src">文献 [1][2][3]</p>
+        </div>
+        <div class="cell">
+          <span class="n">02 / 证据</span>
+          <h3>小到中等，而且不一致</h3>
+          <p>53 项研究、1154 人的元分析给出 AD／痴呆亚组 <i>g</i> = 0.30；而针对痴呆的 11 项随机对照试验系统评价未发现确定效应。照度、光谱、时长差异极大，效应差别却不大。</p>
+          <p class="src">文献 [6][13][14]</p>
+        </div>
+        <div class="cell">
+          <span class="n">03 / 瓶颈</span>
+          <h3>能个体化的只有时点</h3>
+          <p>参数报告严重不全，照度与时长共变而无法分离；在 AD 亚组，强度的调节不显著（−0.01），唯一显著的调节变量是样本的男性比例。原文唯一写下的共识是：给光时点应依相位反应曲线确定。</p>
+          <p class="src">文献 [6] · 本项目不主张疗效</p>
+        </div>
+      </div>
+
+      <div class="takeaway">
+        <span class="lb">推理</span>
+        <p>时点要个体化，前提是知道患者此刻的相位；而 AD 患者的活动节律峰值相位相对健康对照系统性偏移、个体差异大——同一个固定钟点落在不同患者身上，可能处于 PRC 的完全不同位置。</p>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------------- 3.2 -->
+    <section class="blk" id="structure">
+      <span class="blk-idx">3.2 / ARCHITECTURE</span>
+      <h2>系统怎么组织：四层与两条数据流</h2>
+      <p class="lead">单列反馈层，是因为失效主要发生在层间接口：数据质量不可知时，估计器无法判断自身输出的可信度，也就无人能判断这份处方是否该被采纳。</p>
+
+      <div class="flow">
+        <div class="node">
+          <div class="nh"><span class="i">01</span><span class="p">SENSE</span></div>
+          <h3>感知</h3>
+          <p>只取可用观测，不作临床判断。三路派生量：活动、心率、睡眠分期；相位锚点＝睡眠中点＋活动起始点交叉校验。</p>
+        </div>
+        <div class="conn" aria-hidden="true">→</div>
+        <div class="node">
+          <div class="nh"><span class="i">02</span><span class="p">DECIDE</span></div>
+          <h3>决策</h3>
+          <p>两道门清洗、分段基线、三维分型、PRC 反解、权重与 S0–S7 状态机。本期闭环全部闭合在这一层。</p>
+        </div>
+        <div class="conn" aria-hidden="true">→</div>
+        <div class="node">
+          <div class="nh"><span class="i">03</span><span class="p">ACT</span></div>
+          <h3>执行</h3>
+          <p>处方译为时相、时长、照度、光谱与剂量上限；夜间三级确认、10 lx 上限、60 s 爬坡、20 min 自动熄灭。</p>
+        </div>
+        <div class="conn" aria-hidden="true">→</div>
+        <div class="node">
+          <div class="nh"><span class="i">04</span><span class="p">FEEDBACK</span></div>
+          <h3>反馈</h3>
+          <p>事件档案、数据质量、依从性、相移代理；更新基线与权重。连“拒绝”也入档，当作数据。</p>
+        </div>
+      </div>
+
+      <div class="safety">
+        <b>安全线</b>
+        <span>单日相移 ≤ 0.5 h</span>
+        <span>连续 3 天无有效数据即停光</span>
+        <span>处方可回退</span>
+        <span>夜间默认 0 lx</span>
+      </div>
+
+      <div class="streams">
+        <div class="stream">
+          <div class="k">连续序列<em>TIME SERIES</em></div>
+          <div>步数、心率、睡眠分期 → 滤波与曲线：估计相位、振幅与碎片化。它回答“节律长什么样”。</div>
+        </div>
+        <div class="stream">
+          <div class="k">稀疏事件<em>EVENTS</em></div>
+          <div>用药、照护者记录、跌倒 → 归因与权重。它回答“<b>今天为什么不一样</b>”。</div>
+        </div>
+      </div>
+      <p class="note-line">两条流必须分开。若混在一起，“用药事件”会被平滑成“节律变化”——这是居家场景中最常见、也最危险的一种误判。</p>
+    </section>
+
+    <!-- ---------------------------------------------------------- 3.3 -->
+    <section class="blk" id="prc">
+      <span class="blk-idx">3.3 / PRC &amp; INVERSE</span>
+      <h2>决策核心：PRC 与带约束反解</h2>
+      <p class="lead">PRC 的工程用法不是画一张示意图，而是解反问题：给定时点，求相移；给定目标相移，反解剂量与时刻。解不出来时，系统应当拒绝给光。</p>
+
+      <div class="prc">
+        <figure class="fig">
+          <img src="../../assets/fig-prc.svg" width="760" height="430"
+               alt="相位反应曲线：τ 5 小时处前移峰 −1.05 小时，τ 17.5 小时处后移峰 +0.84 小时，τ 8–14 小时为无治疗窗">
+          <figcaption>
+            双高斯叠加 + 剂量饱和 <b>Δφ = K(D)·[Ad·e<sup>−(τ−τd)²/2σd²</sup> − Aa·e<sup>−(τ−τa)²/2σa²</sup>]·w(τ)</b>；
+            峰位 τ = 5 / 17.5 h，σ = 2.0 h，半饱和剂量 D50 = 3 kEDI·h，τ ∈ [8, 14] h 为无治疗窗（策略设定，非响应为零）。
+            幅值取 Khalsa 实测峰的 0.65 / 0.44，再乘 AD 折减 0.5–0.7。以上均为设定值，按 0.5× / 1× / 2× 做敏感性分析。
+          </figcaption>
+        </figure>
+
+        <ol class="steps">
+          <li>
+            <strong>枚举</strong>
+            15 min 步长枚举脉冲中点，30–90 min 枚举时长；<b>候选集含 D = 0</b>。
+          </li>
+          <li>
+            <strong>硬过滤</strong>
+            睡眠重叠、夜间禁令、临床联锁、后移段距就寝不足 3 h 的候选直接剔除。
+          </li>
+          <li>
+            <strong>排序</strong>
+            <code>cost = |Δφ̂ − Δφ_target| + λ·D + μ·max(0, L_min − L_sleep)</code>；若非零最优与 D=0 的代价差 &lt; 0.05，输出“今日不给光”。
+          </li>
+          <li>
+            <strong>上限优先于预测</strong>
+            每个候选先按 K(D) 反解剂量，使 |Δφ̂| ≤ 0.5 h 再进入排序；反解到最小可执行剂量仍超限的候选直接剔除，而不是截断预测值。
+          </li>
+        </ol>
+      </div>
+
+      <p class="note-line"><b>“拒绝给光”是一等状态</b>，不是异常处理分支。相位误差会经干预放大：时点落在 PRC 零交叉的错误一侧，处方不仅无效，还会把相位推向相反方向。</p>
+    </section>
+
+    <!-- ---------------------------------------------------------- 3.4 -->
+    <section class="blk" id="open">
+      <span class="blk-idx">3.4 / OPEN</span>
+      <h2>这一支还没展开的四块</h2>
+      <p class="lead">下面四块是决策层与执行层的判据细节，中期文档里有完整表格，网页版待补。它们只增加深度，不改变上面这套结构。</p>
+
+      <div class="todo-grid">
+        <div class="todo">
+          <span class="tt">两道门：有效性门 / 常态性门</span>
+          <span class="td">只有前者能删数据，且必须带物理原因码；后者只标记、不删除——日落综合征就是“偏离常态的真实事件”。</span>
+          <span class="tm">负责人 A · 待补</span>
+        </div>
+        <div class="todo">
+          <span class="tt">基线与三维分型</span>
+          <span class="td">相位方向 × 睡眠连续性 × 日间振幅；方向以本人 1.2 SE 为单位，连续性与振幅对本人基线。</span>
+          <span class="tm">负责人 A · 待补</span>
+        </div>
+        <div class="todo">
+          <span class="tt">权重与 S0–S7 状态机</span>
+          <span class="td">w = v·q·a·c 只降权、不截断；阈值每人一把尺子，缺失率 20%／50% 分档降级。</span>
+          <span class="tm">负责人 B · 待补</span>
+        </div>
+        <div class="todo">
+          <span class="tt">夜间三级确认与门控</span>
+          <span class="td">两类通道 ±10 min 同向才判确认觉醒；安静清醒不给光；10 lx 上限与 5 min 冷却。</span>
+          <span class="tm">负责人 C · 待补</span>
+        </div>
+      </div>
+    </section>
+
+    <nav class="next-links">
+      <a href="../../slot.html?b=innovation">下一支 → <b>04 创新点</b>（接口预留）</a>
+      <a href="../../index.html">返回总览</a>
+    </nav>
+  </div>
+</main>
+
+<script src="../../assets/site.config.js"></script>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
