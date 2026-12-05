@@ -1,135 +1,190 @@
-<!DOCTYPE html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>bme-pro · 照护者终端（原型）</title>
-<link rel="stylesheet" href="styles.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>准闭环自适应光疗系统 · BME1101 中期</title>
+<meta name="description" content="面向阿尔茨海默病居家患者的准闭环自适应光疗系统：把给光当作控制问题，以居家可测的相位支撑逐日的给光决策。BME1101 中期汇报。">
+<meta name="color-scheme" content="dark">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0c10'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e0a250' stroke-width='2' stroke-dasharray='28 8'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%23e0a250'/%3E%3C/svg%3E">
 </head>
-<body>
-<header class="topbar">
-  <div class="brand">
-    <span class="dot"></span>
-    <div>
-      <h1>准闭环自适应光疗 · 照护者终端</h1>
-      <p class="sub" id="subtitle">加载中…</p>
+<body data-page="home">
+<a class="skip" href="#main">跳到正文</a>
+<div class="progress" aria-hidden="true"><i></i></div>
+
+<!-- ============================================================ 左栏 -->
+<aside class="rail" id="rail">
+  <a class="brand" href="index.html" aria-label="返回总览">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span>
+      <span class="brand-name">准闭环光疗</span>
+      <span class="brand-sub">BME1101 · MIDTERM</span>
+    </span>
+  </a>
+  <div id="railBody"></div>
+  <div class="rail-foot">
+    <div class="legend">
+      <span><i class="dot ok"></i>已成页</span>
+      <span><i class="dot soon"></i>待建接口</span>
     </div>
+    总站已成页；分支按卡片上的状态推进，路径见各卡片。
   </div>
-  <div class="badges" id="badges"></div>
+</aside>
+<button class="scrim" id="scrim" hidden aria-label="关闭目录"></button>
+
+<!-- ============================================================ 顶栏（移动端） -->
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-name">准闭环光疗</span>
+  </a>
+  <button class="tb-btn" id="menuBtn" aria-expanded="false" aria-controls="rail">目录</button>
 </header>
 
-<main>
-  <section class="hero" id="hero"></section>
+<main id="main">
 
-  <section class="card console-card">
-    <div class="card-head">
-      <h2>照护者操作台</h2>
-      <p class="hint">
-        录入患者状态、用药变化，或直接下达给光指令。输入只存在本机浏览器，不会上传；
-        导出后会得到一份 JSON，供后端重算方案。
-      </p>
-    </div>
+  <!-- ========================================================== 首屏 -->
+  <section class="hero" id="top">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">BME1101 · 中期汇报 · 2026.12</p>
+          <h1>面向阿尔茨海默病<br>居家患者的<em>准闭环</em><br>自适应光疗系统</h1>
+          <p class="lead">把“给光”当作控制问题：被控对象是昼夜节律，控制量是光的时点、照度、光谱与时长，反馈量是居家可测的相位。</p>
+          <blockquote class="claim">光疗的瓶颈不在“给多强”，而在“什么时候给”。</blockquote>
+          <div class="chips">
+            <span class="chip"><b>阶段</b>中期 · 决策规格</span>
+            <span class="chip"><b>闭环</b>闭合于决策层内部</span>
+            <span class="chip warn"><b>声明</b>非临床结论</span>
+          </div>
+          <p class="hero-cta"><a href="modules/architecture/index.html">先看 03 系统方案 →</a></p>
+        </div>
 
-    <div class="console-grid">
-      <form class="cform" id="formState" autocomplete="off">
-        <h3>① 患者状态</h3>
-        <label>昨夜睡眠时长（h）<input type="number" id="inSleep" min="0" max="14" step="0.5" value="7.5"></label>
-        <label>夜间觉醒次数<input type="number" id="inAwaken" min="0" max="40" step="1" value="6"></label>
-        <label>日间嗜睡（0–10）<input type="number" id="inSleepy" min="0" max="10" step="1" value="4"></label>
-        <label>傍晚激越
-          <select id="inAgitation">
-            <option value="none">无</option>
-            <option value="mild">轻度</option>
-            <option value="moderate">中度</option>
-            <option value="severe">重度</option>
-          </select>
-        </label>
-        <label class="chk"><input type="checkbox" id="inNightEvent"> 昨夜有离床 / 跌倒</label>
-      </form>
+        <figure class="hero-fig">
+          <img src="assets/fig-dial.svg" width="360" height="360"
+               alt="24 小时相位盘：睡眠中点 03:00，晨间前移窗 04–10 时，日间无治疗窗 11–17 时，傍晚后移窗 18–01 时">
+          <figcaption>
+            24 h 相位盘 · τ = 0 取睡眠中点 03:00
+            <span class="lg">
+              <span><i class="swatch b"></i>前移窗 04–10</span>
+              <span><i class="swatch g"></i>无治疗窗 11–17</span>
+              <span><i class="swatch a"></i>后移窗 18–01</span>
+            </span>
+          </figcaption>
+        </figure>
+      </div>
 
-      <form class="cform" id="formMed" autocomplete="off">
-        <h3>② 用药变化</h3>
-        <label class="chk"><input type="checkbox" id="inSedative"> 新增或加量镇静催眠药</label>
-        <label class="chk"><input type="checkbox" id="inBeta"> 使用 β 阻滞剂</label>
-        <label class="chk"><input type="checkbox" id="inAntipsych"> 调整抗精神病药</label>
-        <label class="chk"><input type="checkbox" id="inAf"> 房颤 / 心律不齐</label>
-        <label>备注<input type="text" id="inMedNote" placeholder="如：昨晚加用喹硫平 12.5 mg"></label>
-        <p class="cnote" id="medEffect"></p>
-      </form>
-
-      <form class="cform" id="formCmd" autocomplete="off">
-        <h3>③ 手动给光指令</h3>
-        <label class="chk"><input type="checkbox" id="inManual"> 覆盖系统建议，手动指定</label>
-        <label>起点<input type="time" id="inStart" value="07:00"></label>
-        <label>终点<input type="time" id="inEnd" value="07:30"></label>
-        <label>照度（kEDI）<input type="number" id="inIllum" min="0" max="15" step="0.1" value="2.3"></label>
-        <label>光谱
-          <select id="inSpectrum">
-            <option value="morning">晨间（短波富集）</option>
-            <option value="evening">傍晚（琥珀）</option>
-            <option value="night">夜间（≤10 lx）</option>
-          </select>
-        </label>
-        <label>时长 / 剂量<p class="cnote" id="cmdDerived">—</p></label>
-      </form>
-    </div>
-
-    <div class="console-report" id="consoleReport"></div>
-
-    <div class="console-actions">
-      <button type="button" id="btnExport" class="btn primary">导出输入 JSON</button>
-      <button type="button" id="btnReset" class="btn">清空输入</button>
-      <span class="cnote" id="saveHint"></span>
+      <div class="kpis rv">
+        <div class="kpi">
+          <div class="v">0.30</div>
+          <div class="k">AD／痴呆亚组光疗效应量 <i>g</i><br>小到中等，且证据不一致</div>
+        </div>
+        <div class="kpi">
+          <div class="v">0.53<small>h</small></div>
+          <div class="k">1.2 SE 个体阈值<br>72 人复算，SD 中位 1.16 h</div>
+        </div>
+        <div class="kpi">
+          <div class="v">≤ 0.5<small>h</small></div>
+          <div class="k">单日相移硬上限<br>超 0.8 倍阈值转维持模式</div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section class="card chart-card">
-    <div class="card-head">
-      <h2>相位反应曲线与今日时点</h2>
-      <p class="hint">横轴为钟点；蓝线为 PRC 预测相移（负=前移）。灰区为无治疗窗，浅蓝为 CBTmin 邻域禁光。</p>
+  <!-- ========================================================== 交互演示（独立） -->
+  <section class="sec sec-demo">
+    <div class="wrap">
+      <a class="demo-band rv" href="demo/today/index.html">
+        <div class="db-body">
+          <span class="db-kicker">CONTROL · 控制面板</span>
+          <h3>控制面板</h3>
+          <p>七支之外的独立子站，点进去直接是操作界面：今天的数据、与 14 日合起来的曲线、今日建议，以及输入与光照控制。</p>
+        </div>
+        <span class="db-cta">进入面板 <i>→</i></span>
+      </a>
     </div>
-    <div id="chart" class="chart"></div>
   </section>
 
-  <section class="card">
-    <div class="card-head">
-      <h2>相位锚点</h2>
-      <p class="hint">行为族与温度族跨族融合；单族估计不构成可靠性证据。</p>
+  <!-- ========================================================== 七支入口 -->
+  <section class="sec" id="branches">
+    <div class="wrap">
+      <header class="sec-head rv">
+        <span class="sec-idx">入口 / BRANCHES</span>
+        <h2>七支入口</h2>
+        <p class="sec-sub">本站按树形组织：先在这里看全局，再按 01 → 06 的顺序逐支深入。03 系统方案与 06 计划已成页，其余五支预留接口，正文在各自页面里单独做。</p>
+      </header>
+
+      <div class="slots rv">
+        <a class="slot" href="slot.html?b=background">
+          <div class="top"><span class="idx">01</span><span class="tag">接口预留</span></div>
+          <h3>背景与动机</h3>
+          <p class="q">为什么靶点是节律、为什么手段是光？</p>
+          <div class="foot"><span>/modules/background/</span><span class="who">D</span></div>
+        </a>
+        <a class="slot" href="slot.html?b=problem">
+          <div class="top"><span class="idx">02</span><span class="tag">接口预留</span></div>
+          <h3>核心问题</h3>
+          <p class="q">这么大的领域，你具体在解哪一个可证伪的问题？</p>
+          <div class="foot"><span>/modules/problem/</span><span class="who">A</span></div>
+        </a>
+        <a class="slot wide" href="modules/architecture/index.html">
+          <div class="top"><span class="idx">03</span><span class="tag ok">已成页</span></div>
+          <h3>系统方案</h3>
+          <p class="q">为什么把时点当控制量、四层怎么分工、PRC 反问题怎么解——一段话读不完的都在这一支里，末尾还标了四块待补的判据。</p>
+          <div class="foot"><span>/modules/architecture/</span><span class="who">A · B · C</span></div>
+        </a>
+        <a class="slot" href="slot.html?b=innovation">
+          <div class="top"><span class="idx">04</span><span class="tag">接口预留</span></div>
+          <h3>创新点</h3>
+          <p class="q">和现在大家做的固定参数光疗，差在哪？</p>
+          <div class="foot"><span>/modules/innovation/</span><span class="who">A</span></div>
+        </a>
+        <a class="slot" href="slot.html?b=validation">
+          <div class="top"><span class="idx">05</span><span class="tag">接口预留</span></div>
+          <h3>验证</h3>
+          <p class="q">怎么证明，又只敢声称到什么程度？</p>
+          <div class="foot"><span>/modules/validation/</span><span class="who">B</span></div>
+        </a>
+        <a class="slot" href="modules/plan/index.html">
+          <div class="top"><span class="idx">06</span><span class="tag ok">已成页</span></div>
+          <h3>计划</h3>
+          <p class="q">十二月还剩四周，谁在什么时候交什么？</p>
+          <div class="foot"><span>/modules/plan/</span><span class="who">A</span></div>
+        </a>
+        <a class="slot" href="slot.html?b=appendix">
+          <div class="top"><span class="idx">A</span><span class="tag">接口预留</span></div>
+          <h3>附录</h3>
+          <p class="q">术语、设定值、参考文献——答辩问答的底稿。</p>
+          <div class="foot"><span>/modules/appendix/</span><span class="who">D</span></div>
+        </a>
+      </div>
+      <p class="note-line rv">阅读顺序按树的深度优先：<b>01 背景 → 02 问题 → 03 方案 → 04 创新 → 05 验证 → 06 计划</b>；附录不进路径，用于查证。</p>
     </div>
-    <div id="anchors" class="anchors"></div>
   </section>
 
-  <section class="card">
-    <div class="card-head">
-      <h2>偏倚敏感性</h2>
-      <p class="hint">若真实相位比估计值早/晚 b 小时，推荐时点会怎么变。这一栏才是这套系统的真实置信区间。</p>
+  <!-- ========================================================== 页脚 -->
+  <footer class="foot">
+    <div>
+      <b>准闭环自适应光疗系统</b>
+      BME1101 中期汇报 · 2026 年 12 月<br>
+      张琳玥 · 杜逸轩 · 高斐杨 · 罗登丰
     </div>
-    <div id="bias" class="bias"></div>
-  </section>
-
-  <section class="card">
-    <div class="card-head">
-      <h2>误差预算</h2>
-      <p class="hint">随机误差可平均，系统偏倚不可平均；曲线"先降后平"，平台高度就是偏倚。</p>
+    <div class="disc">
+      <b>口径</b>
+      本站只呈现决策规格，不主张临床疗效。效应量、阈值与参数或来自文献、或被显式标注为设定值；参照相位与估计器同源，故只主张方向性差异，不主张临床精度。
     </div>
-    <div id="budget" class="budget"></div>
-  </section>
-
-  <section class="card">
-    <div class="card-head">
-      <h2>约束与证据</h2>
-      <p class="hint">每条硬约束都在放行前逐条校验；不满足即"不给光"，不是异常分支。</p>
+    <div>
+      <b>站点</b>
+      总页：<span class="mono">/</span><br>
+      分支：<span class="mono">/modules/*</span><br>
+      接入约定见 <span class="mono">SITE.md</span>
     </div>
-    <div id="constraints" class="constraints"></div>
-  </section>
+  </footer>
 </main>
 
-<footer>
-  <span id="footer-note">合成数据仅作管线与下限验证，不得用于精度数字。</span>
-</footer>
-
-<script src="sample_plan.js"></script>
-<script src="app.js"></script>
-<script src="interaction.js"></script>
+<script src="assets/site.config.js"></script>
+<script src="assets/site.js"></script>
 </body>
 </html>
