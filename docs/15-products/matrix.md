@@ -9,14 +9,14 @@
 
 ## 一、手表 / 活动记录器（承担加速度与心率）
 
-| # | 设备 | 厂商 | 原始数据 | 加速度 | 心率 | **温度位置** | **原始温度序列** | 采样 | 续航 | 导出格式 | 时间戳/同步 | 个人可购 | 价格（查证日） | 结论 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| W1 | Fibion Helix | Fibion | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 |
-| W2 | ActiGraph GT9X Link | ActiGraph | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 |
-| W3 | Axivity AX6 | Axivity | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 |
-| W4 | GENEActiv Original | Activinsights | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 |
-| W5 | EmbracePlus | Empatica | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 |
-| W6 | Acttrust | Condor Instruments | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 | 待核实 |
+| # | 设备 | 厂商 | 原始数据 | 加速度 | 心率 | **温度位置** | **原始温度序列** | 采样 | 续航 | 导出格式 | 时间戳/同步 | 个人可购 | 价格（查证日） | 结论 | 补充/备注 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| W1 | Fibion Helix | Fibion | 提供（HRV,PPG） | three-axis acceleration data | PPG间接 | 手腕 | 待核实 | multi-layer LEDs, photodiodes, and advanced motion artifact removal | 官网仅描述multi-day | 未明确描述 | instant feedback(同步) | YES | affordable？ | 待核实 |  |
+| W2 | ActiGraph GT9X Link | ActiGraph（现Ametris） | 被transform了 | 待核实 | ? | ? | ? | 待核实 | ? | 待核实 | ? | 未知 | 未知 | 待核实 | 官网几乎都没有？！ |
+| W3 | Axivity AX6 | Axivity | raw data(带时间戳) | 全向+角速度 | 无 | 手腕/腰？ | 可 | 12.5-1600Hz,同步采集陀螺仪 | 至少7天 | 数据原始格式 | 存在时间戳 | 大概吧 | 淘宝2500 | 很适合判断是否真的入睡 | 还能顺带测环境光 |
+| W4 | GENEActiv Original | Activinsights | raw data | unfiltered acceleration | 无 | any body location | 大概是有 | 未提及 | 2个月 | 未明确描述 | 实时 | 未知 | 未知 | 待核实 | 也能测量环境光 |
+| W5 | EmbracePlus | Empatica | raw sensor data | raw | PRO | any body location | 未提及 | 待核实 | 14+天 | 待核实 | continuously | 未知 | 未知 | 待核实 | 反正测了不少 |
+| W6 | Acttrust（应该是acttrust2吧） | Condor Instruments | 没说 | 三轴测量 | 无 | 手腕 | 未提及 | 待核实 | 3个月！ | 待核实 | 可以在1s~1d内调整 | 未知 | 未知 | 可以当作辅助 | 依旧环境光 |
 
 > **腕部一处温度是够用的**（本方案把它当远端），所以"只有一路腕温"不是淘汰理由。
 > 真正的淘汰条件是：① 只给"夜间平均"这类派生值；② 原始温度采样 > 5 min；
