@@ -96,6 +96,7 @@ def stratify(subjects: Iterable[SubjectResult]) -> dict[str, dict[str, float]]:
 def summarize(subjects: list[SubjectResult]) -> dict[str, object]:
     return {
         "总体": {
+            "n": float(len(subjects)),
             "误差中位数(min)": round(median_phase_error(subjects), 2),
             "覆盖率": round(coverage_rate(subjects), 3),
             "错误给光率": round(wrong_prescription_rate(subjects), 3),
