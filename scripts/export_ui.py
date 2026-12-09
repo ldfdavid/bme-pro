@@ -49,6 +49,11 @@ def main() -> int:
         "// 由 scripts/export_ui.py 生成，勿手改\nwindow.__PLAN__ = " + text + ";\n",
         encoding="utf-8",
     )
+    # 为什么 JS 用全局变量 window.__PLAN__ 而不是 ES 模块：file:// 双击
+    # 打开时，浏览器的模块加载与 fetch 都被同源策略拦截，全局变量是
+    # 唯一零依赖、可双击加载的方式；
+    # 为什么 JSON 与 JS 共用同一个 text 字符串：JS 只是 JSON 的包装，
+    # 同源生成保证两份文件永不漂移。
     print(f"written: ui/sample_plan.json ({len(text)} bytes), ui/sample_plan.js")
     return 0
 

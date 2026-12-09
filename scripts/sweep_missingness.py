@@ -43,6 +43,11 @@ OUT.mkdir(exist_ok=True)
 RATES = np.round(np.arange(0.0, 0.51, 0.05), 2)
 SEEDS = range(20)
 MIN_HOURS_PER_DAY = 12
+# 为什么缺失率扫到 50% 为止、步长 5%：50% 是决策层 SAFE MODE 的
+# 硬边界（ADR-0004），超过之后全部冻结处方，曲线没有新增信息；
+# 5% 步长保证 10% / 20% 两个降级档边界正好落在网格点上。
+# 为什么 20 个种子：缺失注入是随机的，单种子曲线会被一次「倒霉的
+# 块分布」带偏；20 次取均值得到的是期望表现而不是单次运气。
 
 
 def _circ_mean(hours: np.ndarray) -> float:
@@ -66,6 +71,9 @@ def _daily_weights(hourly: pd.DataFrame) -> tuple[np.ndarray, dict[int, str]]:
         grades[int(day)] = rep.grade
         lam[sub.index.to_numpy()] = rep.weight
     return lam, grades
+    # 为什么逐日评估而不是整段一次：λ 的语义是「当天数据可不可信」，
+    # 整段评估会把早期缺失摊到全天；逐日让 EKF 在坏天停更、好天恢复，
+    # 这正是门控 EKF 相对无门控 EKF 的唯一区别，必须按天切。
 
 
 def run_once(ad: pd.DataFrame, rate: float, seed: int) -> dict | None:
@@ -75,6 +83,8 @@ def run_once(ad: pd.DataFrame, rate: float, seed: int) -> dict | None:
     h_act = hourly["activity"].to_numpy(dtype=float)
     if np.isfinite(h_act).sum() < 96:
         return None
+    # 为什么有效小时 < 96 直接放弃这次实验：不足 4 天有效数据时
+    # cosinor 与 EKF 都不可信，纳入统计只会稀释曲线；丢弃比硬跑更诚实。
 
     lam, grades = _daily_weights(hourly)
     t = hourly["hour_index"].to_numpy(dtype=float)
@@ -90,6 +100,8 @@ def run_once(ad: pd.DataFrame, rate: float, seed: int) -> dict | None:
     gated = run_gated_ekf(t, z, lam, r_obs=0.05, q_theta=0.08, **init)
     ungated = run_gated_ekf(t, z, 1.0, r_obs=0.05, q_theta=0.08, **init)
     fixed_phase = float(init["theta0"])
+    # 为什么对照里放一个「固定基线」：它代表完全不做逐日更新的下限，
+    # 门控 EKF 只有同时打赢 cosinor 与固定基线，更新策略才有意义。
 
     rows = []
     for day, sub in hourly.groupby("day"):
@@ -127,6 +139,10 @@ def run_once(ad: pd.DataFrame, rate: float, seed: int) -> dict | None:
     # 给光判据：A–C 级且 90% 区间半宽 < 1 h 才开处方
     ok_g = (d["half_gated"] < 1.0) & (d["grade"] != "D")
     ok_u = (d["half_ungated"] < 1.0) & (d["grade"] != "D")
+    # 为什么给光判据是「区间半宽 < 1 h 且非 D 级」：半宽衡量估计敢不敢
+    # 用，D 级当天已经停更，两者缺一不可——只用误差均值会把 D 级也当
+    # 有效；判据偏严是故意的：错误给光率 ≤5% 的目标只能靠收紧处方
+    # 条件达到，宁可少给光也不在不确定时给光。
 
     return dict(
         rate=rate,
@@ -163,6 +179,9 @@ def main() -> None:
         el_gated=("error_light_gated", "mean"),
         el_ungated=("error_light_ungated", "mean"),
     )
+    # 为什么按 rate 聚合、种子取均值：输出的是「该缺失率下的期望表现」，
+    # 单种子噪声会掩盖曲线形态；聚合后再画图，拐点（降级档边界）
+    # 才看得见。
     print(agg.round(3).to_string())
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 3.9))
