@@ -1,0 +1,50 @@
+{
+  "pid": "0b918943",
+  "n_nights": 158,
+  "inputs": {
+    "cbtmin_clock": 4.814,
+    "bed_clock": 21.783,
+    "sleep_end_h": 8.17,
+    "tendency": "late",
+    "target_baseline_clock": 4.25,
+    "offset_h": 0.564
+  },
+  "features": {
+    "direction_se_h": 2.69,
+    "sleep_efficiency_last": 0.984,
+    "sleep_efficiency_baseline": 0.964,
+    "waso_min_last": 4.0,
+    "waso_upper": 31.2,
+    "awakenings_last": 1.0,
+    "awakenings_upper": 5.0,
+    "nap_min_last": 17.0,
+    "nap_min_p90": 280.5,
+    "relative_amplitude": 0.7532,
+    "relative_amplitude_baseline": null,
+    "n_ra_days": 3,
+    "amplitude_note": "L5=0 或有效日不足（RA 饱和/覆盖不足），振幅维度不可用"
+  },
+  "phenotype": {
+    "key": "stable",
+    "reasons": [
+      "三维均在阈内"
+    ],
+    "strategy": "维持现状：按基线时点给晨光，记录依从性"
+  },
+  "degradation": {
+    "level": "reduced",
+    "note": "σ_tau = 1.01 h，降权运行"
+  },
+  "plan": {
+    "give_light": false,
+    "reason": "偏移 ≤ 0.4 SE，判稳定，无需纠正",
+    "clock": null,
+    "dose_kedi_h": null,
+    "duration_min": null,
+    "predicted_shift": null,
+    "target_shift": 0.0,
+    "mode": "maintenance",
+    "confidence": 0.0,
+    "constraints": []
+  }
+}
