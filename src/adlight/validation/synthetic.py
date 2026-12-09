@@ -52,7 +52,12 @@ def make_subject(
     with_thermal: bool = True,
     cfg: AppConfig = DEFAULT_CONFIG,
 ) -> Subject:
-    """生成一个受试者的多夜记录。"""
+    """生成一个受试者的多夜记录。
+
+    为什么默认 nights=7：与「≥7 夜才切本人 SD」的设计口径一致，
+    演示正好落在最小有效样本上——合成数据的默认值应当贴着真实设计的
+    下限走，而不是随便取一个「看着够」的数。
+    """
     rng = random.Random(seed)
     ns: list[SleepNight] = []
     for _ in range(nights):
@@ -67,6 +72,9 @@ def make_subject(
                 awakenings=6 + 12 * fragmentation + rng.gauss(0, 2),
             )
         )
+    # 为什么 bed/wake 都加高斯抖动：真实受试者的作息在钟点附近抖动，
+    # 固定钟点会生成「完美规律」的假人，把相位估计问题变得过易，
+    # 合成数据就失去了考察价值。
 
     subj = Subject(
         pid=pid,
@@ -124,6 +132,16 @@ def _thermal_series(
         proximal.append((t, tp))
         t += step
     return distal, proximal
+    # 为什么远端用「平台 + 局部峰」而不是正弦：真实皮温是「夜间平台 +
+    # 晨降」的非对称波形（ADR-0006 备注），合成数据必须复现这个形态，
+    # 否则方向检验（均值差）在合成数据上暴露不了谐波/相关方法的缺陷；
+    # 为什么在 CBTmin − Δ1 处刻意加高斯凸起：分支 A 的先验就是
+    # 「DPG 夜间峰领先 CBTmin Δ1」，合成数据假设 Δ1 已标定（模块
+    # docstring 真值约定），刻意满足先验才能测出「标定成立时的上限」；
+    # 为什么近端余弦峰放在 cbt+12 的对侧：近端随核心同相，核心谷
+    # （CBTmin）对应近端谷，峰自然在对侧 12 h（Gradisar 的生理事实）；
+    # 为什么两路都加同一个 ambient 项：两路同处一室，环境漂移同幅同相、
+    # 差分抵消——合成数据必须保留这个共模项，否则测不出差分设计的价值。
 
 
 def _steps(*, bed_clock: float, duration: float, rng: random.Random) -> Series:
@@ -139,3 +157,6 @@ def _steps(*, bed_clock: float, duration: float, rng: random.Random) -> Series:
             val *= 4  # 偶发尖峰
         out.append((clock, val))
     return out
+    # 为什么步数要用「高基线 + 高斯噪声 + 偶发尖峰」：活动起始点检测的
+    # 规则是「持续窗口均值过阈值」，偶发尖峰就是专门用来测这条规则
+    # 会不会误报的——合成数据的伪影必须对准算法的弱点放。

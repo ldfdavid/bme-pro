@@ -35,6 +35,9 @@ def circular_mae(est, truth, period: float = 24.0, mask=None) -> float:
         return float("nan")
     err = np.abs(wrap_hours(est[ok] - truth[ok], period))
     return float(np.mean(err))
+    # 为什么误差必须取圆周差：23.9 与 0.1 的钟表差是 23.8 h，
+    # 但相位上只差 0.2 h；不折叠的话，跨午夜的误差会被放大两个数量级，
+    # 整个评估结果都没有意义。
 
 
 def rmse_hours(est, truth, period: float = 24.0) -> float:
@@ -62,6 +65,9 @@ def ci_coverage(truth, lo, hi, period: float = 24.0) -> float:
     center = (l + width / 2.0) % period
     inside = np.abs(wrap_hours(t - center, period)) <= width / 2.0 + 1e-9
     return float(np.mean(inside))
+    # 为什么以区间中点为中心判半径而不是直接比大小：区间可能跨 0 点
+    # （lo=23.8, hi=0.4），直接比大小会漏掉所有落在 0 附近的值；
+    # 「中心 + 半径」的写法与圆周差统一，跨零点不再特殊。
 
 
 def phase_errors_minutes(est, truth, period: float = 24.0) -> np.ndarray:
@@ -88,6 +94,9 @@ def error_light_rate(errors_hours, prescribed=None, threshold_hours: float = 1.5
         return float("nan")
     missed = (err > threshold_hours) & prescribed & ok
     return float(missed.sum() / max(ok.sum(), 1))
+    # 为什么默认阈值是 90 min：报告表 4 的判定口径——误差超过 90 min
+    # 给光，处方大概率落在 PRC 错误相位上，属于「有害给光」；
+    # 为什么用 abs(err)：前移与后移同样危险，方向不豁免。
 
 
 def relative_gain(baseline_mae: float, improved_mae: float) -> float:
@@ -109,6 +118,8 @@ def is_iv_ra(x, samples_per_day: int = 1440) -> dict:
     n = x.size
     if n < 2 * samples_per_day:
         raise ValueError("至少需要两天连续数据")
+    # 为什么少于两天直接报错：IS 需要日间平均剖面，单天数据只能算一天
+    # 的平均波形，IS/IV 的方差分解没有意义；给一个数只会误导读者。
     days = n // samples_per_day
     mat = x[: days * samples_per_day].reshape(days, samples_per_day)
 
@@ -130,6 +141,9 @@ def is_iv_ra(x, samples_per_day: int = 1440) -> dict:
     m10 = max((csum[i + 10] - csum[i]) / 10.0 for i in range(24))
     l5 = min((csum[i + 5] - csum[i]) / 5.0 for i in range(24))
     RA = (m10 - l5) / (m10 + l5) if (m10 + l5) > 0 else float("nan")
+    # 为什么 M10/L5 要把 24 h 剖面拼接成 48 h 再滑动：拼接后「跨 0 点」
+    # 的连续时段（如 23 点–8 点）也能取到完整窗口；不拼接的话，
+    # 凌晨最活跃/最安静的人会被算成两段碎片。
 
     return dict(IS=float(IS), IV=float(IV), RA=float(RA), M10=float(m10), L5=float(l5))
 
@@ -171,8 +185,14 @@ def sleep_midpoint(sleep_mask, sample_index=None, samples_per_day: int = 1440) -
             continue
         mid_min = (a + b) / 2.0 + day * samples_per_day
         mids.append((mid_min % samples_per_day) / 60.0)
+    # 为什么只取每天最长的连续睡眠段：白天小睡会给出第二个「中点」，
+    # 混进平均会把主睡眠相位拉偏；<30 min 的段多半是假阳性分期或小睡，
+    # 同样不计。
 
     if not mids:
         return float("nan")
     ang = TWO_PI * np.asarray(mids) / 24.0
     return float((np.arctan2(np.mean(np.sin(ang)), np.mean(np.cos(ang))) * 24.0 / TWO_PI) % 24.0)
+    # 为什么最后用圆周平均而不是普通平均：主睡眠跨午夜时中点可能落在
+    # 23:50 与 00:10 两侧，普通平均会给出 12:00 这种荒谬结果；
+    # 圆周平均把每个中点当成单位圆上的方向再合成。
