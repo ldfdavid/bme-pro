@@ -69,6 +69,10 @@ class GatedEKF:
         diag = np.broadcast_to(np.asarray(self.p0, dtype=float), (3,)).copy()
         self.P = np.diag(diag).astype(float)
         self.Q_unit = np.diag([self.q_theta**2, self.q_amp**2, self.q_base**2]).astype(float)
+        # 为什么初始方差里 θ 大、A/B 极小：单通道观测无法同时辨识
+        # θ、A、B（模块 docstring 已述），A/B 由基线先验固定；
+        # 把这个「不敢动 A/B」写进 P0 而不是每步重设，滤波器全程
+        # 都不会把 A/B 放开，避免估计漂向协方差最大的方向。
 
     # ------------------------------------------------------------------ 预测
     def predict(self, dt_hours: float) -> None:
@@ -78,6 +82,9 @@ class GatedEKF:
         dt = float(dt_hours)
         self.x[0] = float(np.mod(self.x[0], self.period_h))
         self.P = self.P + self.Q_unit * max(dt, 1e-6)
+        # 为什么预测只涨方差、不动均值：相位漂移建模为零均值随机游走，
+        # 均值保持不变、不确定度随时间线性积累；
+        # max(dt, 1e-6) 是防 dt=0 的连续采样把协方差冻住。
 
     # ------------------------------------------------------------------ 更新
     def update(self, z: float, lam: float, t_hours: float) -> None:
@@ -85,6 +92,9 @@ class GatedEKF:
         lam = float(np.clip(lam, 0.0, 1.0))
         if lam <= 0.0:
             return
+        # 为什么 λ = 0 直接跳过更新：R/λ 发散，增益不可定义；
+        # D 级的语义是「停止更新、只做外推」（quality.py 的 SAFE MODE
+        # 约定），跳过更新正是这个语义在滤波器里的实现。
 
         theta, amp, base = self.x
         ang = TWO_PI * (t_hours - theta) / self.period_h
@@ -102,6 +112,10 @@ class GatedEKF:
         self.P = i_kh @ self.P @ i_kh.T + r_eff * np.outer(k, k)
         self.P = 0.5 * (self.P + self.P.T)
         self.P[0, 0] = max(self.P[0, 0], MIN_PHASE_VAR)
+        # 为什么用 Joseph 形式并强制对称：标准形式 (I−KH)P 在长时间运行
+        # 中会因舍入误差失去对称正定，方差可能变成负数；
+        # 为什么给相位方差设下限：P[0,0] 被压到 0 后滤波器会「锁定」
+        # 当前相位、拒绝一切后续观测，下限保证它永远可被新数据拉动。
 
     # ------------------------------------------------------------------ 读取
     @property
@@ -136,6 +150,8 @@ class GatedEKF:
         c = self.phase_hours
         sd = max(self.phase_std_hours, 1e-6)
         return (c - z_crit * sd) % self.period_h, (c + z_crit * sd) % self.period_h
+        # 为什么 z 分位用 erf 二分而不是查表：标准库没有正态分位数表，
+        # 二分 60 次已到双精度极限，避免为一行代码引入 scipy。
 
 
 def init_from_cosinor(t_hours: np.ndarray, z: np.ndarray) -> dict[str, float]:
@@ -148,6 +164,9 @@ def init_from_cosinor(t_hours: np.ndarray, z: np.ndarray) -> dict[str, float]:
         "amp0": float(max(fit.amplitude, 1e-6)),
         "base0": float(fit.mesor),
     }
+    # 为什么 amp0 钳到 1e-6：全零/极低振幅序列的 cosinor 振幅可能为 0，
+    # 而观测雅可比对 θ 的分量正比于振幅——amp=0 时相位完全不可辨识，
+    # 钳一个下限保证滤波器还有可用的观测方向。
 
 
 def run_gated_ekf(

@@ -80,6 +80,10 @@ def cosinor(
     mask = np.isfinite(t) & np.isfinite(y)
     if mask.sum() < 2 * harmonics + 2:
         raise ValueError("有效样本过少，无法拟合 cosinor")
+    # 为什么最小样本量是 2·harmonics + 2：模型参数共 2k+1 个
+    # （mesor + k 对 sin/cos 系数），再留 1 个自由度；
+    # lstsq 对欠定系统会返回无穷多解之一，必须显式拒绝而不是给一个
+    # 看似正常的数。
 
     t, y = t[mask], y[mask]
     w = TWO_PI / period
@@ -134,8 +138,14 @@ def bootstrap_acrophase_ci(
     for i in range(n_boot):
         yb = fit.fitted + rng.choice(resid, size=resid.size, replace=True)
         samples[i] = cosinor(t[mask], yb, period=period).acrophase
+    # 为什么用残差自助而不是案例自助：时间轴（设计矩阵）保持不变，
+    # 只扰动观测噪声，符合「拟合正确、噪声同分布」的假设；
+    # 案例自助会连时间结构一起扰动，把某时刻的坏值复制多次，扭曲相位。
 
     # 以峰相位为参照把自助样本展开到同一分支，再取分位
     centered = fit.acrophase + wrap_hours(samples - fit.acrophase, period)
     lo, hi = np.percentile(centered, [100 * alpha / 2, 100 * (1 - alpha / 2)])
     return float(lo % period), float(hi % period)
+    # 为什么分位前先展开到同一分支：CI 端点可能跨 0 点，直接 percentile
+    # 会把 23.9 与 0.1 当成相距 23.8 h；以拟合峰为原点展开后，
+    # 分位才有几何意义（与 circular_mean 的浮点吸附是同一动机）。
