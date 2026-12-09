@@ -301,6 +301,34 @@ def inject_missing_nights(
     return out
 
 
+def inject_phase_bias(
+    df: pd.DataFrame,
+    hours: float,
+    value_cols: tuple[str, ...] = ("activity", "hr"),
+) -> pd.DataFrame:
+    """把行为信号整体平移 ``hours`` 小时，制造「已知偏倚」工况。
+
+    与 ``inject_*`` 系列不同，本函数不制造缺失，而是让估计器的输入节律
+    相对真值 ``phase_true`` 平移：真值列不动，活动/心率列按分钟样本循环
+    搬移（正数 = 行为节律比真值晚）。用途是检验错误给光率——纯缺失条件下
+    相位 MAE 只有 0.5 h 左右，永远越不过 1.5 h 的判据，该列没有区分度。
+
+    为什么两路一起平移：``quality.assess`` 用活动与心率的通道一致性评估质量，
+    只动一路会把一致性拉到 0，等于额外改变了质量门控，语义不纯。
+
+    平移到整分钟样本，跨 14 天窗口的首尾循环折叠影响可忽略（首 2 h 落在
+    初始化窗之前，且被 ``hourly_activity`` 的逐日聚合吸收）。
+    """
+    n = int(round(hours * SAMPLES_PER_DAY / 24.0))
+    out = df.copy()
+    if n == 0:
+        return out
+    for col in value_cols:
+        if col in out.columns:
+            out[col] = np.roll(out[col].to_numpy(), n)
+    return out
+
+
 def condition(df: pd.DataFrame, name: str, rate: float = 0.3, seed: int = 0) -> pd.DataFrame:
     """按报告 5.3 节的三档条件返回数据。
 

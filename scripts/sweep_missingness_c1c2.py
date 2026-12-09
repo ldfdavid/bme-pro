@@ -1,4 +1,4 @@
-"""四档 × 两条件的缺失注入扫描（plan.md B1）。
+"""四档 × 两条件的缺失注入扫描（plan.md B1），外加「已知偏倚」臂。
 
 运行::
 
@@ -12,8 +12,24 @@
 两条件各在 10/20/35/50% 四档、20 个随机种子上，比较 cosinor、无门控 EKF、
 门控 EKF、固定基线四种估计器的相位误差与错误给光率（对应命题 P1 / P2）。
 
-档位口径：C1 的档位按样本缺失率折算；C2 的档位按被整夜抽掉的夜晚比例折算，
-两者实际达到的样本级缺失率都记在 ``achieved_missing`` 列，C1、C2 分别报告。
+口径（评审后修正）
+------------------
+- ``injection_rate`` 是**标称注入率**：C1 按样本缺失率折算、C2 按被整夜抽掉的
+  夜晚比例折算，两者不是同一个量，不能横向比较。
+- ``total_missing_rate`` 是**实际样本缺失率**，含生成器自带的佩戴缺失
+  （``simulate.PROFILES["AD"]["miss_rate"]`` 约 8%）与一段 6 h 脱落，
+  因此系统性高出标称注入率约 8 个百分点；报告里说「多少缺失」必须用这一列。
+- 门控 EKF 的 λ 是**逐日标量**（``quality.assess`` 按日给出）。在纯缺失条件下，
+  它等价于「当天所有观测都更不可信」= 放大 R，跟踪更慢；实测 8 行
+  ``mae_gated`` 全部略高于 ``mae_ungated``。把 λ 改成逐 epoch 的 0/1
+  （缺失段 0、好段 1）与无门控**逐位相同**——缺失点的 z 为 NaN 本来就被
+  EKF 跳过，0 权重不起作用。所以门控在这两个条件下的作用不是提高精度，
+  而是 D 级日不给处方、并因不确定度变宽而少给处方。
+- 因此另设**偏倚臂**（``BIAS_HOURS = 2.0``，C1/C2 各取 20% / 50% 两档）：
+  把行为信号整体平移 2 h、真值不动，制造能越过 1.5 h 判据的工况。
+  纯缺失臂里 ``el_gated`` / ``el_ungated`` 全为 0（MAE 只有约 0.5 h），
+  P2（门控降低错误给光率）只有在偏倚臂里才有区分度。偏倚臂的代价是
+  处方覆盖率下降，报告里要一并写出。
 
 输出：outputs/sweep_c1c2.csv（逐次实验）、outputs/sweep_c1c2_agg.csv（分档均值）。
 """
@@ -37,6 +53,8 @@ OUT = ROOT / "outputs"
 OUT.mkdir(exist_ok=True)
 
 RATES = [0.10, 0.20, 0.35, 0.50]
+BIAS_HOURS = 2.0
+BIAS_RATES = [0.20, 0.50]
 CONDITIONS = {
     "C1": lambda df, rate, seed: simulate.inject_random_blocks(df, rate=rate, seed=seed),
     "C2": lambda df, rate, seed: simulate.inject_missing_nights(df, rate=rate, seed=seed),
@@ -55,7 +73,12 @@ def _ci_half_width(lo: float, hi: float) -> float:
 
 
 def _daily_weights(hourly: pd.DataFrame) -> tuple[np.ndarray, dict[int, str]]:
-    """逐日质量评估：返回每小时 λ 与每日等级。"""
+    """逐日质量评估：返回每小时 λ 与每日等级。
+
+    λ 是该日一个标量（``quality.assess`` 的粒度就是「一段记录」）。在纯缺失
+    条件下这只表示「当天的有限观测整体更不可信」，不会逐点区分好坏样本——
+    详见模块 docstring 的口径说明。
+    """
     lam = np.zeros(len(hourly))
     grades: dict[int, str] = {}
     for day, sub in hourly.groupby("day"):
@@ -68,9 +91,17 @@ def _daily_weights(hourly: pd.DataFrame) -> tuple[np.ndarray, dict[int, str]]:
     return lam, grades
 
 
-def run_once(ad: pd.DataFrame, condition: str, rate: float, seed: int) -> dict | None:
-    noisy = CONDITIONS[condition](ad, float(rate), seed)
-    achieved = float(noisy["activity"].isna().mean())
+def run_once(
+    ad: pd.DataFrame,
+    condition: str,
+    injection_rate: float,
+    seed: int,
+    bias_hours: float = 0.0,
+) -> dict | None:
+    """跑一次（条件 × 档位 × 种子）。``bias_hours`` 非零时先平移行为信号再注入缺失。"""
+    base = simulate.inject_phase_bias(ad, bias_hours) if bias_hours else ad
+    noisy = CONDITIONS[condition](base, float(injection_rate), seed)
+    total_missing = float(noisy["activity"].isna().mean())
     hourly = simulate.hourly_activity(noisy)
 
     h_act = hourly["activity"].to_numpy(dtype=float)
@@ -131,9 +162,10 @@ def run_once(ad: pd.DataFrame, condition: str, rate: float, seed: int) -> dict |
 
     return dict(
         condition=condition,
-        rate=rate,
+        injection_rate=injection_rate,
+        bias_hours=bias_hours,
+        total_missing_rate=total_missing,
         seed=seed,
-        achieved_missing=achieved,
         mae_gated=float(np.nanmean(np.abs(err_g))),
         mae_ungated=float(np.nanmean(np.abs(err_u))),
         mae_cosinor=float(np.nanmean(np.abs(err_c))),
@@ -149,18 +181,26 @@ def main() -> None:
     ad = simulate.generate_subject("AD", days=14, seed=2)
     rows = []
     for condition in CONDITIONS:
-        for rate in RATES:
+        for injection_rate in RATES:
             for seed in SEEDS:
-                out = run_once(ad, condition, float(rate), seed)
+                out = run_once(ad, condition, float(injection_rate), seed)
                 if out is not None:
                     rows.append(out)
-            print(f"{condition} rate={rate:.2f} done")
+            print(f"{condition} injection_rate={injection_rate:.2f} bias=0.0 done")
+        for injection_rate in BIAS_RATES:
+            for seed in SEEDS:
+                out = run_once(
+                    ad, condition, float(injection_rate), seed, bias_hours=BIAS_HOURS
+                )
+                if out is not None:
+                    rows.append(out)
+            print(f"{condition} injection_rate={injection_rate:.2f} bias={BIAS_HOURS:.1f} done")
 
     df = pd.DataFrame(rows)
     df.to_csv(OUT / "sweep_c1c2.csv", index=False)
 
-    agg = df.groupby(["condition", "rate"]).agg(
-        achieved_missing=("achieved_missing", "mean"),
+    agg = df.groupby(["condition", "injection_rate", "bias_hours"]).agg(
+        total_missing_rate=("total_missing_rate", "mean"),
         n_seeds=("seed", "count"),
         mae_gated=("mae_gated", "mean"),
         mae_ungated=("mae_ungated", "mean"),
@@ -168,6 +208,8 @@ def main() -> None:
         mae_fixed=("mae_fixed", "mean"),
         el_gated=("error_light_gated", "mean"),
         el_ungated=("error_light_ungated", "mean"),
+        pr_gated=("prescribe_rate_gated", "mean"),
+        pr_ungated=("prescribe_rate_ungated", "mean"),
     )
     agg.to_csv(OUT / "sweep_c1c2_agg.csv")
     print(agg.round(3).to_string())

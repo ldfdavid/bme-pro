@@ -11,6 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from adlight import simulate  # noqa: E402
+from adlight.sensing.phase import run_gated_ekf  # noqa: E402
 
 
 class TestInjectRandomBlocks(unittest.TestCase):
@@ -93,6 +94,48 @@ class TestInjectMissingNights(unittest.TestCase):
         added = out["activity"].isna() & self.df["activity"].notna()
         starts = self.df["day"][added & (self.df["tod"] >= 22.0)]
         self.assertEqual(starts.nunique(), 13)
+
+
+class TestInjectPhaseBias(unittest.TestCase):
+    def setUp(self):
+        self.df = simulate.generate_subject("AD", days=14, seed=2)
+
+    def test_shifts_activity_but_not_truth(self):
+        out = simulate.inject_phase_bias(self.df, 2.0)
+        n = int(round(2.0 * simulate.SAMPLES_PER_DAY / 24.0))
+        self.assertTrue(
+            np.array_equal(out["phase_true"].to_numpy(), self.df["phase_true"].to_numpy())
+        )
+        self.assertTrue(
+            np.allclose(
+                out["activity"].to_numpy(),
+                np.roll(self.df["activity"].to_numpy(), n),
+                equal_nan=True,
+            )
+        )
+        self.assertEqual(out["activity"].isna().sum(), self.df["activity"].isna().sum())
+
+    def test_zero_hours_is_identity(self):
+        out = simulate.inject_phase_bias(self.df, 0.0)
+        self.assertTrue(out["activity"].equals(self.df["activity"]))
+
+
+class TestPerEpochWeightsAreNoOp(unittest.TestCase):
+    """逐 epoch 的 0/1 λ 与无门控结果相同（回应评审：这不是可选的「修正」）。
+
+    缺失点的 z 是 NaN，``run_gated_ekf`` 在更新前就跳过；把权重置 0 不起作用。
+    因此纯缺失条件下门控的收益只能来自「D 级不给处方 / 不确定度变宽」，
+    不能指望精度提升。
+    """
+
+    def test_missing_epoch_zero_weight_equals_ungated(self):
+        t = np.arange(0.0, 48.0)
+        z = 0.4 + 0.5 * np.sin(2 * np.pi * (t - 3.0) / 24.0)
+        z[8:16] = np.nan
+        kw = dict(theta0=3.0, amp0=0.5, base0=0.4, r_obs=0.05, q_theta=0.08)
+        scalar = run_gated_ekf(t, z, 1.0, **kw)
+        per_epoch = run_gated_ekf(t, z, np.where(np.isfinite(z), 1.0, 0.0), **kw)
+        self.assertTrue(np.allclose(scalar["phase_hours"], per_epoch["phase_hours"]))
 
 
 if __name__ == "__main__":
