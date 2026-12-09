@@ -7,6 +7,7 @@
 ```
 data/
 ├─ README.md                本文件
+├─ Demographics.xlsx        人口学与量表（73×205，不入库）
 ├─ dictionary/             字段表与单位（入库）
 └─ Sleepmat_Watch_Data/    原始 CSV（不入库）
    └─ <participant_id>/
@@ -25,6 +26,9 @@ Scientific Data, 2025, 12(1): 1675. DOI: 10.5281/zenodo.16755408
 - 73 名 ≥65 岁、至少合并两种增加痴呆风险慢性病的社区老年人
 - 认知状态以 ACE-III 刻画，**无临床痴呆诊断**
 - 均为设备侧派生量，不含原始加速度与脉搏波
+- 字段的官方定义见数据集随附的 `Resilient_metadata/`（含 `Sleepmat_Watch_dictionary.csv`、
+  `Demographics_dictionary.csv`）；本仓库 [`dictionary/fields.md`](dictionary/fields.md)
+  是其摘要 + 实发数据核对
 
 ## 使用纪律
 
