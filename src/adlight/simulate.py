@@ -251,6 +251,116 @@ def inject_missingness(
     return out
 
 
+def inject_random_blocks(
+    df: pd.DataFrame,
+    rate: float,
+    seed: int = 0,
+    block_hours: tuple[float, float] = (1.0, 6.0),
+    value_cols: tuple[str, ...] = ("activity", "hr", "cbt", "lux"),
+) -> pd.DataFrame:
+    """按比例注入**随机位置、随机长度的连续块**缺失（C1 条件「随机连续块」）。
+
+    对应 `docs/30-validation/README.md` 的 C1 定义。块起点与块长（``block_hours``
+    范围）都随机，循环补块直到累计屏蔽样本数达到 ``rate``（按记录总样本数折算）。
+    不叠加散点缺失与伪影——伪影只在 C2 条件（`inject_missingness`）出现。
+
+    Parameters
+    ----------
+    rate : 目标缺失率（0–1），按记录总样本数折算
+    block_hours : 每块时长范围（小时），默认 1–6 h
+    """
+    out = df.copy()
+    rng = np.random.default_rng(seed)
+    n = len(out)
+    spd = int(out["minute"].max()) + 1 if "minute" in out else SAMPLES_PER_DAY
+    samples_per_hour = spd / 24.0
+
+    target = rate * n
+    mask = np.zeros(n, dtype=bool)
+    guard = 0
+    while mask.sum() < target and guard < 1000:
+        guard += 1
+        length = int(rng.uniform(*block_hours) * samples_per_hour)
+        length = max(1, min(length, n))
+        start = int(rng.integers(0, n - length + 1))
+        mask[start : start + length] = True
+
+    for col in value_cols:
+        out.loc[mask, col] = np.nan
+    out.loc[mask, "wear"] = False
+    return out
+
+
+def inject_missing_nights(
+    df: pd.DataFrame,
+    rate: float,
+    seed: int = 0,
+    night: tuple[float, float] = (22.0, 7.0),
+    value_cols: tuple[str, ...] = ("activity", "hr", "cbt", "lux"),
+) -> pd.DataFrame:
+    """按比例**整夜抽掉**夜间数据（C2 条件「整夜缺失」）。
+
+    对应 `docs/30-validation/README.md` 的 C2 定义。``rate`` 是**被抽掉的夜晚比例**
+    （不是样本缺失率）：共 N 天数据时抽掉 ``round(rate * N)`` 个夜晚，每个夜晚 =
+    当天 ``night[0]`` 点起、次日 ``night[1]`` 点止的钟表窗（默认 22:00–07:00，9 h）。
+    最后一个整天只有前半段可抽，因此可选的完整夜晚为 N−1 个（14 天 → 13 夜）。
+
+    钟表窗固定、不随受试者相位移动：真实设备不知道个体相位，「整夜缺失」按
+    佩戴/充电的钟表时段定义，与睡眠窗的相位差正是 C2 条件要考验的部分。
+
+    Parameters
+    ----------
+    rate : 被整夜抽掉的夜晚比例（0–1）
+    night : 夜晚钟表窗 (起点, 次日终点)，单位小时
+    """
+    out = df.copy()
+    rng = np.random.default_rng(seed)
+    days = np.sort(np.unique(out["day"]))
+    k = int(round(rate * len(days)))
+    k = min(max(k, 0), max(len(days) - 1, 1))
+    chosen = rng.choice(days[:-1], size=k, replace=False) if k > 0 else np.array([], dtype=int)
+
+    lo, hi = night
+    mask = pd.Series(False, index=out.index)
+    for d in chosen:
+        mask |= (out["day"] == d) & (out["tod"] >= lo)
+        mask |= (out["day"] == d + 1) & (out["tod"] < hi)
+    mask = mask.to_numpy(dtype=bool)
+
+    for col in value_cols:
+        out.loc[mask, col] = np.nan
+    out.loc[mask, "wear"] = False
+    return out
+
+
+def inject_phase_bias(
+    df: pd.DataFrame,
+    hours: float,
+    value_cols: tuple[str, ...] = ("activity", "hr"),
+) -> pd.DataFrame:
+    """把行为信号整体平移 ``hours`` 小时，制造「已知偏倚」工况。
+
+    与 ``inject_*`` 系列不同，本函数不制造缺失，而是让估计器的输入节律
+    相对真值 ``phase_true`` 平移：真值列不动，活动/心率列按分钟样本循环
+    搬移（正数 = 行为节律比真值晚）。用途是检验错误给光率——纯缺失条件下
+    相位 MAE 只有 0.5 h 左右，永远越不过 1.5 h 的判据，该列没有区分度。
+
+    为什么两路一起平移：``quality.assess`` 用活动与心率的通道一致性评估质量，
+    只动一路会把一致性拉到 0，等于额外改变了质量门控，语义不纯。
+
+    平移到整分钟样本，跨 14 天窗口的首尾循环折叠影响可忽略（首 2 h 落在
+    初始化窗之前，且被 ``hourly_activity`` 的逐日聚合吸收）。
+    """
+    n = int(round(hours * SAMPLES_PER_DAY / 24.0))
+    out = df.copy()
+    if n == 0:
+        return out
+    for col in value_cols:
+        if col in out.columns:
+            out[col] = np.roll(out[col].to_numpy(), n)
+    return out
+
+
 def condition(df: pd.DataFrame, name: str, rate: float = 0.3, seed: int = 0) -> pd.DataFrame:
     """按报告 5.3 节的三档条件返回数据。
 
