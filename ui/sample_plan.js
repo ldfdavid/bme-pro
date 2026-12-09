@@ -2,13 +2,20 @@
 window.__PLAN__ = {
   "meta": {
     "version": "0.2.0",
-    "generated": "2026-11-28",
+    "generated": "2026-12-03",
     "pid": "SYN-001",
     "nights": 7,
     "use_thermal": true,
     "bed_clock": 22.0,
     "true_cbtmin_clock": 3.5,
     "note": "合成数据仅作管线与下限验证，不得用于精度数字"
+  },
+  "target": {
+    "tendency": "early",
+    "requested": "early",
+    "cbtmin_clock": 2.75,
+    "offset_hours": 0.75,
+    "note": "目标基线为 SET 参照（老年常态 03:30），相位差 = 估计 − 基线"
   },
   "anchors": {
     "behavioral": {
@@ -56,6 +63,7 @@ window.__PLAN__ = {
   "phenotype": {
     "key": "delayed",
     "label": "延迟型",
+    "offset_hours": 0.75,
     "reasons": [
       "睡眠效率较本人基线降 ≥ 1 SD 量级",
       "入睡后觉醒超本人 90 分位",
@@ -75,16 +83,16 @@ window.__PLAN__ = {
   },
   "plan": {
     "give_light": true,
-    "reason": "纠正档（偏移 2.3 SE），目标相移 -0.50 h；候选按代价排序取最优",
+    "reason": "纠正档（偏移 1.4 SE），目标相移 -0.50 h；候选按代价排序取最优",
     "clock": {
       "start": "07:00",
       "end": "07:30",
       "midpoint": "07:15"
     },
     "tau": 3.75,
-    "dose_kedi_h": 1.147,
+    "dose_kedi_h": 0.382,
     "duration_min": 30,
-    "illuminance_kedi": 2.29,
+    "illuminance_kedi": 0.76,
     "predicted_shift": -0.25,
     "target_shift": -0.25,
     "confidence": 0.975,
@@ -94,32 +102,32 @@ window.__PLAN__ = {
       "|Δφ̂| = 0.25 h ≤ 单日上限 0.50 h",
       "脉冲结束距就寝 14.5 h ≥ 3.0 h",
       "锚点不确定度 σ_tau = 1.52 h",
-      "剂量 1.15 kEDI·h ≤ 可执行上限 15 kEDI·h"
+      "剂量 0.38 kEDI·h ≤ 可执行上限 1.5 kEDI·h"
     ],
     "alternatives": [
       {
         "clock": "07:30",
         "duration_min": 30,
         "tau": 4.0,
-        "dose": 1.16,
+        "dose": 0.39,
         "shift": -0.25,
-        "cost": 0.012
+        "cost": 0.004
       },
       {
         "clock": "07:30",
         "duration_min": 45,
         "tau": 4.0,
-        "dose": 1.16,
+        "dose": 0.39,
         "shift": -0.25,
-        "cost": 0.012
+        "cost": 0.004
       },
       {
         "clock": "07:30",
         "duration_min": 60,
         "tau": 4.0,
-        "dose": 1.16,
+        "dose": 0.39,
         "shift": -0.25,
-        "cost": 0.012
+        "cost": 0.004
       }
     ]
   },
@@ -932,18 +940,16 @@ window.__PLAN__ = {
       "advance_scale": 0.65,
       "delay_scale": 0.44,
       "ad_discount": 0.6,
-      "d50": 3.0
+      "d50": 1.0
     },
     "anchor": {
       "sigma_behavioral": 1.45,
-      "bias_behavioral": 1.5,
       "sigma_thermal": 0.6,
       "lag_peak": 1.5,
       "lag_peak_sd": 1.0,
       "lag_fall": 1.0,
       "lag_fall_sd": 0.75,
       "consistency_gap": 1.5,
-      "orthogonality_tolerance": 45.0,
       "amplitude_gate": 0.8,
       "distal_saturation": 25.0,
       "branch_weight": 0.5
@@ -965,14 +971,19 @@ window.__PLAN__ = {
       "sleep_padding": 0.5,
       "max_shift_per_day": 0.5,
       "maintenance_cap": 0.25,
-      "maintenance_ratio": 0.8,
+      "max_executable_dose": 1.5,
       "lam": 0.01,
       "mu": 0.2,
       "ambiguity_margin": 0.05,
       "bias_robust_width": 1.0
     },
+    "target": {
+      "cbtmin_clock_typical": 3.5,
+      "cbtmin_clock_early": 2.75,
+      "cbtmin_clock_late": 4.25,
+      "tendency_tolerance": 0.5
+    },
     "safety": {
-      "max_shift_per_day": 0.5,
       "no_data_stop_days": 3,
       "icnirp_note": "最大辐照度与累积剂量参照 ICNIRP 2013 非相干可见与红外限值",
       "night_illuminance_cap": 10.0
