@@ -32,7 +32,7 @@ from adlight import quality, simulate
 from adlight.validation import metrics  # noqa: E402
 from adlight.sensing.phase import cosinor, init_from_cosinor, run_gated_ekf  # noqa: E402
 
-plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "Arial"]
+plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "PingFang SC", "Hiragino Sans GB", "Arial Unicode MS", "Arial"]
 plt.rcParams["axes.unicode_minus"] = False
 
 FIG = ROOT / "figures"
