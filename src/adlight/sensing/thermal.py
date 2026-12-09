@@ -204,6 +204,7 @@ def diagnose(
     *,
     sleep: tuple[float, float] = (0.0, 8.0),
     wake: float = 8.0,
+    trusted: Series | None = None,
     cfg: AppConfig = DEFAULT_CONFIG,
 ) -> ThermalDiagnostics:
     """两把尺子：方向（通道对不对）与增益（效应器好不好）。
@@ -212,6 +213,9 @@ def diagnose(
     真实皮温是"夜间平台 + 晨降"的非对称波形，谐波相位与相关系数都会被
     波形形状带偏，而"夜间远端相对近端更暖"这个生理事实不受波形影响。
     DPG 在夜间为高、日间为低；若接反或近端贴错位置，这一项会立刻翻号。
+
+    ``trusted`` 允许调用方传入已算好的可信样本（``trusted_dpg``），
+    避免 ``thermal_estimate`` 里同一段序列被过滤两次。
     """
     hd = harmonic_fit(distal)
     hp = harmonic_fit(proximal)
@@ -219,7 +223,8 @@ def diagnose(
     r12 = lag_correlation(distal, proximal, 12.0)
 
     sat = cfg.anchor.distal_saturation
-    trusted = trusted_dpg(distal, dpg_series, sat)
+    if trusted is None:
+        trusted = trusted_dpg(distal, dpg_series, sat)
     frac = len(trusted) / len(dpg_series) if dpg_series else 0.0
 
     night_vals = [v for t, v in trusted if sleep[0] <= t <= sleep[1]]
@@ -234,7 +239,7 @@ def diagnose(
     amp_ok = amp >= cfg.anchor.amplitude_gate
 
     notes: list[str] = []
-    notes.append(f"远端 ≥ {sat:.0f} °C 的可信样本占比 {frac:.0%}")
+    notes.append(f"远端 ≥ {sat:g} °C 的可信样本占比 {frac:.0%}")
     notes.append(f"夜间-日间 DPG 差 {diff:+.2f} °C（门槛 +0.40）")
     notes.append(f"参考量：12 h 平移相关 r = {r12:.2f}，谐波相位差 {gap:.2f} h")
     if not direction_ok:
@@ -243,8 +248,12 @@ def diagnose(
         notes.append(
             f"DPG 峰谷差 {amp:.2f} °C < 门槛 {cfg.anchor.amplitude_gate} °C：效应器增益不足"
         )
-    if frac == 0.0:
-        notes.append("远端全程低于 25 °C：血管收缩饱和，动态范围塌缩，温度族不可用")
+    if not dpg_series:
+        notes.append("DPG 序列为空：两路无重叠或输入为空")
+    elif frac == 0.0:
+        notes.append(
+            f"远端全程低于 {sat:g} °C：血管收缩饱和，动态范围塌缩，温度族不可用"
+        )
         direction_ok = False
         amp_ok = False
     return ThermalDiagnostics(
@@ -312,18 +321,19 @@ def thermal_estimate(
     （``+ bed_clock`` 再 mod 24），以便与行为族在同一坐标系里融合。
     """
     dpg_series = dpg(distal, proximal)
+    trusted = trusted_dpg(distal, dpg_series, cfg.anchor.distal_saturation)
     diag = diagnose(
         distal,
         proximal,
         dpg_series,
         sleep=(sleep_start, sleep_end),
         wake=wake,
+        trusted=trusted,
         cfg=cfg,
     )
     if not diag.usable:
         return []
 
-    trusted = trusted_dpg(distal, dpg_series, cfg.anchor.distal_saturation)
     try:
         t_peak = find_dpg_peak(trusted, sleep_start - 1.0, sleep_start + 6.0)
         t_fall = find_morning_fall(trusted, max(t_peak, wake - 2.0))
