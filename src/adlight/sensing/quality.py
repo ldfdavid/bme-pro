@@ -64,6 +64,11 @@ def zero_variance_ratio(x: np.ndarray, min_run: int = ZERO_VAR_MIN_RUN) -> float
         if (e - s) >= min_run:
             in_run += e - s
     return float(in_run / n_valid)
+    # 为什么只统计「长」恒值段：设备固件在非佩戴期常把小时级步数填成
+    # 常数（典型为 0），与真实静息无法区分；连续 30 个样本（约半小时）
+    # 以上才计入，避免把短暂静止误判为伪信号。
+    # 为什么分母是有效样本数：缺失本身已由 missing_rate 计权，这里只衡量
+    # 「有效值里的伪信号」，两个指标不重叠、不互相稀释。
 
 
 def channel_agreement(
@@ -99,6 +104,11 @@ def channel_agreement(
     rate = float(np.mean(agree[valid]))
     # 随机一致率 0.5 → 0；完全一致 1.0 → 1
     return float(np.clip(2.0 * (rate - 0.5), 0.0, 1.0))
+    # 为什么两通道各按自身中位数二值化而不是共用阈值：步数与心率的
+    # 量纲、个体基线都不同，只有相对自身基线二值化后，「活跃/静息」
+    # 状态才可比。
+    # 为什么 (rate − 0.5) × 2 线性映射：两路独立时随机一致率恰为 0.5，
+    # 映射让「纯随机」得 0 分，不会因为通道多就虚增权重。
 
 
 def grade(rho: float) -> str:
@@ -135,6 +145,9 @@ def observation_weight(
     zv = 1.0 - 0.5 * min(float(zero_var_ratio) / 0.30, 1.0)
     lam = base_weight(rho) * conf * zv
     return float(np.clip(lam, LAMBDA_FLOOR, 1.0))
+    # 为什么两个修正因子的下限取 0.6 / 0.5：缺失率必须保持主导地位——
+    # 通道不一致或零方差段再严重，也不能把权重压到接近 0（D 级除外），
+    # 否则质量分级就退化成了二值门，失去「边界样本不跳崖」的设计本意。
 
 
 @dataclass(frozen=True)
@@ -181,3 +194,6 @@ def assess(
         zero_var_ratio=zvr,
         notes=notes,
     )
+    # 为什么缺心率通道时 agreement 按 1.0 处理并写进 notes：
+    # 不能因为少一个通道就惩罚唯一可用通道；但必须在 notes 里明示
+    # 「未做交叉印证」，避免下游把这份结果当成做过双通道校验的。

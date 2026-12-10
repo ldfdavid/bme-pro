@@ -57,6 +57,8 @@ def interp(series: Series, t: float) -> float:
     if t1 == t0:
         return v0
     return v0 + (v1 - v0) * (t - t0) / (t1 - t0)
+    # 为什么超界取端点值而不是外推：设备只在佩戴窗口内有观测，
+    # 外推会凭空造温度；端点截断与「观测范围即事实范围」一致。
 
 
 def resample(series: Series, step: float) -> Series:
@@ -66,6 +68,8 @@ def resample(series: Series, step: float) -> Series:
     t0, t1 = series[0][0], series[-1][0]
     n = int((t1 - t0) / step)
     return [(t0 + i * step, interp(series, t0 + i * step)) for i in range(n + 1)]
+    # 为什么线性插值而不用样条：皮温在 10 min 尺度变化平滑，线性足够；
+    # 样条会过冲，把插值伪影带进 DPG 差分，等于凭空制造「峰」。
 
 
 def dpg(distal: Series, proximal: Series, step: float = 1 / 6) -> Series:
@@ -80,6 +84,18 @@ def dpg(distal: Series, proximal: Series, step: float = 1 / 6) -> Series:
         out.append((t, interp(d, t) - interp(p, t)))
         t += step
     return out
+    # 为什么先重采样到同一网格再差分：两路记录时刻不同步，
+    # 不先对齐的话，差分的是「不同时刻」的温度差，物理上无意义。
+
+
+def trusted_dpg(distal: Series, dpg_series: Series, sat: float) -> Series:
+    """返回远端温度 ≥ ``sat`` 的 DPG 样本。
+
+    远端低于 ``sat``（默认 25 °C）时血管收缩饱和，远端项近似常数，
+    DPG 的动态范围塌缩；该段样本降权为 0，即从方向/振幅检验与
+    锚点定位中排除（模块 docstring 边界 2 的实现）。
+    """
+    return [(t, v) for t, v in dpg_series if interp(distal, t) >= sat]
 
 
 # --------------------------------------------------------------------------- #
@@ -121,6 +137,8 @@ def harmonic_fit(series: Series, period: float = 24.0) -> Harmonic:
     amp = math.hypot(a, b)
     acro = (math.atan2(b, a) / w) % period
     return Harmonic(mean=m, amplitude=amp, acrophase=acro)
+    # 为什么手写 3×3 法方程而不是引入 numpy：
+    # 核心算法只依赖标准库（AGENTS.md 约定），感知层不为此加依赖。
 
 
 def _solve3(A: list[list[float]], b: list[float]) -> tuple[float, float, float]:
@@ -138,6 +156,8 @@ def _solve3(A: list[list[float]], b: list[float]) -> tuple[float, float, float]:
                 f = M[r][col]
                 M[r] = [vr - f * vc for vr, vc in zip(M[r], M[col])]
     return M[0][3], M[1][3], M[2][3]
+    # 为什么选列主元：法方程在样本集中于夜间时段时接近奇异，
+    # 无主元消元会把舍入误差放大到答案里；换行是零成本的防护。
 
 
 @dataclass
@@ -185,6 +205,9 @@ def lag_correlation(a: Series, b: Series, lag: float, step: float = 1 / 6) -> fl
     if sxx * syy == 0:
         return 0.0
     return sxy / (sxx * syy)
+    # 为什么这个相关只作参考量、不进判定：反相的非正弦证据不够稳健
+    # （波形不对称会带偏相关系数），判定交给 diagnose 的均值差；
+    # 这里保留 12 h 平移相关，是让 notes 里有一个可对照的经典量。
 
 
 def diagnose(
@@ -194,6 +217,7 @@ def diagnose(
     *,
     sleep: tuple[float, float] = (0.0, 8.0),
     wake: float = 8.0,
+    trusted: Series | None = None,
     cfg: AppConfig = DEFAULT_CONFIG,
 ) -> ThermalDiagnostics:
     """两把尺子：方向（通道对不对）与增益（效应器好不好）。
@@ -202,24 +226,41 @@ def diagnose(
     真实皮温是"夜间平台 + 晨降"的非对称波形，谐波相位与相关系数都会被
     波形形状带偏，而"夜间远端相对近端更暖"这个生理事实不受波形影响。
     DPG 在夜间为高、日间为低；若接反或近端贴错位置，这一项会立刻翻号。
+
+    ``trusted`` 允许调用方传入已算好的可信样本（``trusted_dpg``），
+    避免 ``thermal_estimate`` 里同一段序列被过滤两次。
     """
     hd = harmonic_fit(distal)
     hp = harmonic_fit(proximal)
     gap = abs(((hd.acrophase - hp.acrophase) + 12) % 24 - 12)
     r12 = lag_correlation(distal, proximal, 12.0)
 
-    night_vals = [v for t, v in dpg_series if sleep[0] <= t <= sleep[1]]
-    day_vals = [v for t, v in dpg_series if wake <= t <= wake + 4.0]
+    sat = cfg.anchor.distal_saturation
+    if trusted is None:
+        trusted = trusted_dpg(distal, dpg_series, sat)
+    frac = len(trusted) / len(dpg_series) if dpg_series else 0.0
+
+    night_vals = [v for t, v in trusted if sleep[0] <= t <= sleep[1]]
+    day_vals = [v for t, v in trusted if wake <= t <= wake + 4.0]
     night_mean = sum(night_vals) / len(night_vals) if night_vals else 0.0
     day_mean = sum(day_vals) / len(day_vals) if day_vals else 0.0
     diff = night_mean - day_mean
     direction_ok = diff >= 0.4
+    # 为什么方向检验用「夜间均值 − 日间均值」而不是谐波相位差或 12 h 相关：
+    # 真实皮温是「夜间平台 + 晨降」的非对称波形，谐波相位与相关系数都被
+    # 波形形状带偏；「夜间远端相对近端更暖」这个生理事实不受波形影响。
+    # 前两版实现（谐波相位差、12 h 平移相关）都因此翻车，见 ADR-0006 备注。
+    # 为什么日间窗取醒来后 4 h：避开傍晚远端再次升温的时段，只比「平台期
+    # vs 白昼」这一对最干净的对照。
 
-    vals = [v for _, v in dpg_series]
+    vals = [v for _, v in trusted]
     amp = (max(vals) - min(vals)) if vals else 0.0
     amp_ok = amp >= cfg.anchor.amplitude_gate
+    # 为什么增益检验用峰谷差而不是标准差：要测的是「效应器还能不能拉开
+    # 温差」，峰谷差直接对应；σ 会被非佩戴段或平台抖动拉高，答非所问。
 
     notes: list[str] = []
+    notes.append(f"远端 ≥ {sat:g} °C 的可信样本占比 {frac:.0%}")
     notes.append(f"夜间-日间 DPG 差 {diff:+.2f} °C（门槛 +0.40）")
     notes.append(f"参考量：12 h 平移相关 r = {r12:.2f}，谐波相位差 {gap:.2f} h")
     if not direction_ok:
@@ -228,6 +269,14 @@ def diagnose(
         notes.append(
             f"DPG 峰谷差 {amp:.2f} °C < 门槛 {cfg.anchor.amplitude_gate} °C：效应器增益不足"
         )
+    if not dpg_series:
+        notes.append("DPG 序列为空：两路无重叠或输入为空")
+    elif frac == 0.0:
+        notes.append(
+            f"远端全程低于 {sat:g} °C：血管收缩饱和，动态范围塌缩，温度族不可用"
+        )
+        direction_ok = False
+        amp_ok = False
     return ThermalDiagnostics(
         direction_ok=direction_ok,
         amplitude_ok=amp_ok,
@@ -249,6 +298,8 @@ def find_dpg_peak(dpg_series: Series, start: float, end: float) -> float:
         raise ValueError("window empty")
     smoothed = _moving_average(win, k=6)
     return max(smoothed, key=lambda p: p[1])[0]
+    # 为什么先平滑再取极大：夜间 DPG 的分钟级噪声会制造假峰；
+    # k=6 的居中滑动平均只压短时抖动，峰位本身是小时尺度，不受影响。
 
 
 def find_morning_fall(dpg_series: Series, start: float, drop: float = 0.5, step: float = 1 / 6) -> float:
@@ -265,6 +316,9 @@ def find_morning_fall(dpg_series: Series, start: float, drop: float = 0.5, step:
             if all(win[j][1] >= win[j + 1][1] for j in range(i - 3, i)):
                 return win[i - 3][0]
     return win[-1][0]
+    # 为什么要求「连续三窗单调下降且累计超过 drop」而不是单点下降：
+    # 晨降是持续趋势，单点下降大概率是噪声；双条件把偶发抖动与真实
+    # 散热窗结束分开——这就是防误判在温度通道上的具体形式。
 
 
 def _moving_average(series: Series, k: int) -> Series:
@@ -293,19 +347,29 @@ def thermal_estimate(
     （``+ bed_clock`` 再 mod 24），以便与行为族在同一坐标系里融合。
     """
     dpg_series = dpg(distal, proximal)
+    trusted = trusted_dpg(distal, dpg_series, cfg.anchor.distal_saturation)
     diag = diagnose(
         distal,
         proximal,
         dpg_series,
         sleep=(sleep_start, sleep_end),
         wake=wake,
+        trusted=trusted,
         cfg=cfg,
     )
     if not diag.usable:
         return []
+    # 为什么自检不过就返回空列表而不是强行给锚点：自检不过说明通道
+    # 本身有问题，给锚点等于让决策层用一个坏输入；返回空让 fuse 走
+    # 行为族兜底并显式标注「可靠性未证明」（ADR-0005 决定 2）——
+    # 失效可见、且不静默，这正是 ADR-0006 引入自检的动机。
 
-    t_peak = find_dpg_peak(dpg_series, sleep_start - 1.0, sleep_start + 6.0)
-    t_fall = find_morning_fall(dpg_series, max(t_peak, wake - 2.0))
+    try:
+        t_peak = find_dpg_peak(trusted, sleep_start - 1.0, sleep_start + 6.0)
+        t_fall = find_morning_fall(trusted, max(t_peak, wake - 2.0))
+    except ValueError:
+        # 可信样本在目标窗内不足：降权后该段无可定位的峰/降沿，不出处方
+        return []
 
     a = cfg.anchor
     to_clock = lambda t: (t + bed_clock) % 24.0  # noqa: E731
@@ -325,3 +389,6 @@ def thermal_estimate(
             notes=("晨降沿标志夜间散热窗结束",),
         ),
     ]
+    # 为什么两个分支的 σ 直接用先验 lag_peak_sd / lag_fall_sd：
+    # Δ1/Δ2 本身未标定（SET，待 DLMO 子集标定），其不确定度就是先验，
+    # 在单夜数据上算逐夜 SD 没有意义——这是条件界而非点估计的口径。

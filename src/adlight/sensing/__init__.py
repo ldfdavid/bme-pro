@@ -13,3 +13,7 @@
 from . import anchors, quality, thermal  # noqa: F401
 
 __all__ = ["anchors", "quality", "thermal"]
+
+# 为什么包级只导入 anchors/quality/thermal：io 与 readers 依赖 pandas，
+# 属可选依赖（AGENTS.md「核心算法只依赖标准库」）；包级导入它们会让
+# 每次 import adlight.sensing 都拉起 pandas，破坏这条承诺。

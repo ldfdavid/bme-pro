@@ -23,6 +23,9 @@ CANONICAL_COLUMNS = ("timestamp", "activity", "hr", "sleep")
 def _to_datetime(series: pd.Series) -> pd.Series:
     ts = pd.to_datetime(series, errors="coerce", utc=True)
     return ts.dt.tz_convert(None)
+    # 为什么 utc=True 再剥掉时区：RESILIENT 原始时间戳是 UTC（见 readers.py），
+    # 统一成无时区的 UTC 时间戳作为规范列；本地时区换算由调用方显式传 tz
+    # 完成，不在读入时悄悄做——时区错了相位整体平移，且很难事后发现。
 
 
 def load_timeseries(
@@ -40,6 +43,11 @@ def load_timeseries(
 
     out = pd.DataFrame({"timestamp": _to_datetime(df[timestamp_col]), name: pd.to_numeric(df[value_col], errors="coerce")})
     return out.dropna(subset=["timestamp"]).sort_values("timestamp").reset_index(drop=True)
+    # 为什么列名错要立刻 raise 并列出「现有列」：这是最常踩的使用错误，
+    # 早报比下游的 KeyError 可诊断得多。
+    # 为什么数值列允许 NaN、时间列坏值必须丢：缺失率是质量分级的输入，
+    # 数值缺失要保留给下游显式计算；而排序与对齐都依赖时间轴，坏时间戳
+    # 会让整行错位，只能丢。
 
 
 def merge_channels(
@@ -58,6 +66,9 @@ def merge_channels(
             tolerance=pd.Timedelta(tolerance),
         )
     return base.reset_index(drop=True)
+    # 为什么 merge_asof 最近邻 + 30 min 容差：活动与心率的采样率不同
+    # （1 h vs ~10 min），时间戳不会恰好对齐；容差外的点不配对——
+    # 宁可缺，也不把间隔过远的两个观测乱配成一对。
 
 
 def to_grid(df: pd.DataFrame, freq: str = "1h", columns=("activity", "hr")) -> pd.DataFrame:
@@ -70,6 +81,9 @@ def to_grid(df: pd.DataFrame, freq: str = "1h", columns=("activity", "hr")) -> p
     out = s[list(columns)].resample(freq).mean()
     out["gap"] = s["timestamp"].resample(freq).count() == 0
     return out.reset_index()
+    # 为什么不填、不插值：缺失率是质量分级（λ）的直接输入，
+    # 插值会凭空消灭缺失，下游 λ 就会给错误权重；缺失必须保持为 NaN，
+    # 让缺失率与注入条件一一对应。
 
 
 def detect_gaps(df: pd.DataFrame, expected: str = "1h", factor: float = 1.5) -> pd.DataFrame:
@@ -79,6 +93,9 @@ def detect_gaps(df: pd.DataFrame, expected: str = "1h", factor: float = 1.5) -> 
     threshold = float(pd.Timedelta(expected).total_seconds() / 3600.0) * factor
     gaps = pd.DataFrame({"start": ts.shift(1), "end": ts, "hours": delta})
     return gaps[gaps["hours"] > threshold].reset_index(drop=True)
+    # 为什么阈值取 1.5 倍期望间隔而不是恰好 1 倍：设备的写入间隔本身
+    # 有抖动，恰好 1 倍间隔的间隙可能是正常抖动；1.5 倍只标记
+    # 「明显长于预期」的间隙，减少把正常抖动误报成缺失段。
 
 
 def summarize_missing(df: pd.DataFrame, columns=("activity", "hr")) -> dict:
@@ -95,3 +112,6 @@ def summarize_missing(df: pd.DataFrame, columns=("activity", "hr")) -> dict:
             longest = max(longest, cur)
         summary[col] = {"missing_rate": float(miss.mean()), "longest_run": int(longest)}
     return summary
+    # 为什么缺失率之外还要报最长连续缺失：同样是 30% 缺失率，
+    # 连续 12 h 缺失代表整段脱戴、散点缺失只影响单点，两者风险完全不同；
+    # 最长连续缺失是「脱戴风险」最直接的代理量。

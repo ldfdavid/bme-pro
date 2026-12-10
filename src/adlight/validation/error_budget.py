@@ -40,6 +40,8 @@ def tau_sigma(bias: float, sigma_night: float, nights: int) -> float:
     """总锚点不确定度（h）。"""
     n = max(nights, 1)
     return math.sqrt(bias**2 + (sigma_night**2) / n)
+    # 为什么 n 要钳到 1：n=0 没有物理意义，钳到 1 避免除零，
+    # 同时给出「单夜」这一最保守的取值。
 
 
 def amplitude_loss(error_h: float, peak_sigma: float = PEAK_SIGMA) -> float:
@@ -54,6 +56,9 @@ def nights_needed(bias: float, sigma_night: float, target_loss: float = 0.10) ->
     if bias >= e_max:
         return None
     return max(1.0, (sigma_night / math.sqrt(e_max**2 - bias**2)) ** 2)
+    # 为什么偏倚超限返回 None 而不是给一个负数：此时任何夜数都达不到
+    # 目标精度，正确答案就是「无解」——它是「必须外部标定」的判定依据
+    # （见 bias_floor_message 的措辞）。
 
 
 @dataclass(frozen=True)
@@ -79,6 +84,9 @@ def stopping_nights(bias: float, sigma_night: float) -> float | None:
     if bias <= 0:
         return None
     return 9.0 * sigma_night**2 / bias**2
+    # 为什么判据是 σ/√n ≤ b/3：随机项降到偏倚的 1/3 时，总误差只比
+    # 渐近值 b 高约 5%（sqrt(1 + 1/9) ≈ 1.054），继续加夜收益低于成本——
+    # 这就是「7 夜之后还要不要加夜」问题的定量回答。
 
 
 def summary(bias: float, sigma_night: float, nights: int) -> dict[str, float | int | str | None]:
@@ -106,3 +114,6 @@ def bias_floor_message(bias: float, cfg: AppConfig = DEFAULT_CONFIG) -> str:
         f"偏倚 {bias:.1f} h 已超过 10% 幅度损失的容差："
         "任何夜数都达不到该精度，必须外部标定或换用不共享该偏倚的观测。"
     )
+    # 为什么分界取 0.3 / 1.0 h：1.0 h 对应 10% 幅度损失的最大容许误差
+    # e_max ≈ 0.92 h——偏倚超过它，加夜永远无解；0.3 h 是 config 里
+    # sigma_floor 的量级，偏倚低于它即可视为被随机误差淹没、可忽略。

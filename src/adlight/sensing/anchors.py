@@ -49,6 +49,8 @@ def circular_median(hours: list[float], period: float = 24.0) -> float:
     # 在中心 ±period/2 的展开域内取中位数
     unwrapped = [center + _wrap_pm(h - center, period) for h in hours]
     return median(unwrapped) % period
+    # 为什么分两步：向量均值对离群夜敏感，只用来选「展开原点」；
+    # 最终取中位数，一次 3:00 的坏夜不会把 5:00 的典型中点拉到 12:00 附近。
 
 
 def _wrap_pm(x: float, period: float) -> float:
@@ -85,6 +87,9 @@ def sleep_midpoint(nights: list[SleepNight]) -> tuple[float, float]:
     center = circular_median(mids)
     spread = math.sqrt(sum(_wrap_pm(m - center, 24.0) ** 2 for m in mids) / max(len(mids) - 1, 1))
     return center, spread
+    # 为什么这里的 SD 用普通样本 SD（n−1）而不是稳健量：
+    # 它只是进 notes 的描述量，不进决策；相位不确定度的口径由
+    # config.anchor.sigma_behavioral（LIT）单独给出，两处不互相替代。
 
 
 def activity_onset(
@@ -110,6 +115,10 @@ def activity_onset(
         if window and sum(window) / len(window) >= threshold:
             return t0
     return None
+    # 为什么用 1 h 窗口均值而不是瞬时阈值：小时级步数有偶发尖峰，
+    # 瞬时判断会把「半夜起夜一次」误报为活动起始；窗口均值要求行为持续。
+    # 为什么返回窗起点：语义是「起始」而非「峰值」，且与睡眠中点同在一个
+    # 行为族里做同源一致性检查（见模块 docstring 的关键纪律）。
 
 
 # --------------------------------------------------------------------------- #
@@ -167,6 +176,10 @@ def behavioral_estimate(nights: list[SleepNight], cfg: AppConfig = DEFAULT_CONFI
             "固定换算未标定，误差与表型相关",
         ),
     )
+    # 为什么先取多夜平均时长再换算，而不是逐夜换算再合并：
+    # 换算对睡眠时长敏感（早醒夜的截短时长直接放大换算偏倚，ADR-0005
+    # 的测试固定了「睡眠越短 → 换算 CBTmin 越早」这个方向）；
+    # 先平均把单夜时长噪声压掉，只做一次换算，与 σ 的跨夜语义一致。
 
 
 def weighted_median(values: list[tuple[float, float]], period: float = 24.0) -> float:
@@ -182,6 +195,9 @@ def weighted_median(values: list[tuple[float, float]], period: float = 24.0) -> 
         if acc >= total / 2.0:
             return v % period
     return expanded[-1][0] % period
+    # 为什么用加权中位数而不是加权向量均值：与 circular_median 同理，
+    # 向量均值对权重平方敏感——1/σ² 权重下一个小 σ 分支会完全主导结果；
+    # 中位数只要求「累计权重过半」，坏锚点按权重稀释后拉不动结果。
 
 
 def fuse(estimates: list[AnchorEstimate], cfg: AppConfig = DEFAULT_CONFIG) -> PhaseEstimate:
@@ -216,6 +232,10 @@ def fuse(estimates: list[AnchorEstimate], cfg: AppConfig = DEFAULT_CONFIG) -> Ph
                 notes=tuple(n for i in items for n in i.notes),
             )
         )
+    # 为什么同族合并时 σ 取较大者而不是按 1/sqrt(k) 收缩：
+    # 同族分支同源（同一设备、共享同一偏倚），按独立处理会虚假缩小
+    # 不确定度——这是感知层 README 的明文规则，也是 ADR-0003「偏倚
+    # 不可由同族观测消除」在 σ 上的体现。
 
     if len(family_est) == 1:
         only = family_est[0]
@@ -227,6 +247,8 @@ def fuse(estimates: list[AnchorEstimate], cfg: AppConfig = DEFAULT_CONFIG) -> Ph
             consistent=True,
             notes=list(only.notes) + ["单族估计：无跨族校验，可靠性未证明"],
         )
+        # 为什么单族时 consistent 恒为 True：没有可比对象就不存在「不一致」，
+        # 可靠性未证明靠 notes 显式标注（ADR-0005 决定 4），不靠状态位撒谎。
 
     gap = max(
         abs(_wrap_pm(a.cbtmin - b.cbtmin, 24.0))
@@ -240,6 +262,8 @@ def fuse(estimates: list[AnchorEstimate], cfg: AppConfig = DEFAULT_CONFIG) -> Ph
         val = weighted_median([(e.cbtmin, w) for e, w in zip(family_est, ws)])
         sigma = (1.0 / sum(ws)) ** 0.5
         notes = [f"跨族一致性通过（差值 {gap:.2f} h ≤ {cfg.anchor.consistency_gap} h）"]
+        # 为什么跨族一致时 σ 可以按 1/sqrt(Σw) 收缩：两族信号来源与偏倚
+        # 都不同（行为 vs 温度），此时近似独立，加权合并是成立的。
     else:
         main = min(family_est, key=lambda e: e.sigma)
         val = main.cbtmin
@@ -248,6 +272,10 @@ def fuse(estimates: list[AnchorEstimate], cfg: AppConfig = DEFAULT_CONFIG) -> Ph
             f"跨族不一致（差值 {gap:.2f} h > {cfg.anchor.consistency_gap} h）："
             f"只用 {main.family} 族，σ 放大 {1 / cfg.anchor.branch_weight:.1f}×"
         ]
+        # 为什么冲突时退回主族而不是加权折中：两族差超过 gap 意味着至少
+        # 一族有错，折中会把错误平均进结果；退回 σ 更小的族并把 σ 放大
+        # 2 倍（1/branch_weight），把「冲突本身」算作不确定性的一部分，
+        # 方向保守（感知层 README 融合规则第 3 条）。
 
     return PhaseEstimate(
         cbtmin=val % 24.0,
