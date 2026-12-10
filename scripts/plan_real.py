@@ -1,4 +1,4 @@
-﻿"""用真实数据（RESILIENT）生成方案卡片 —— A2 复核实证 + Issue 5 的数据驱动分型。
+"""用真实数据（RESILIENT）生成方案卡片 —— A2 复核实证 + Issue 5 的数据驱动分型。
 
 数据不入库：用 ``--data`` 指向本机 ``Sleepmat_Watch_Data/`` 根目录。
 
@@ -120,8 +120,29 @@ def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG) -> dict:
               / max(len(per_night_cbt) - 1, 1)) ** 0.5
     se_dir = max(spread, cfg.confidence.sigma_floor)
 
-    tendency = planner.classify_tendency([est.cbtmin], cfg)
-    offset = planner.phase_offset(est.cbtmin, tendency, cfg)
+    # 相位融合：稳定期基线 B（前 min_nights 夜）× 最近一夜 Y
+    baseline = planner.build_baseline(per_night_cbt[: cfg.baseline.min_nights], cfg=cfg)
+    # 连续异常夜数：最近若干夜里，|Y_i − B| 超过 k·σ_d 的连续计数
+    consecutive_anomalies = 0
+    if baseline is not None:
+        sigma_d = (baseline.sigma ** 2 + cfg.anchor.sigma_behavioral ** 2) ** 0.5
+        for v in reversed(per_night_cbt[cfg.baseline.min_nights: -1]):
+            d = abs(((v - baseline.cbtmin_clock + 12.0) % 24.0) - 12.0)
+            if d > cfg.baseline.change_point_k * sigma_d:
+                consecutive_anomalies += 1
+            else:
+                break
+    blend = planner.blend_phase(
+        baseline,
+        per_night_cbt[-1],
+        cfg.anchor.sigma_behavioral,
+        consecutive_anomalies=consecutive_anomalies,
+        cfg=cfg,
+    )
+    theta = blend.phase if baseline is not None else est.cbtmin
+
+    tendency = planner.classify_tendency([baseline.cbtmin_clock] if baseline else per_night_cbt, cfg)
+    offset = planner.phase_offset(theta, tendency, cfg)
 
     # 碎片化：阈值来自正式基线
     se_point, se_upper = _baseline_upper([n.sleep_efficiency for n in nights])
@@ -202,6 +223,15 @@ def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG) -> dict:
             "tendency": tendency,
             "target_baseline_clock": round(target_cbtmin_clock(tendency, cfg), 3),
             "offset_h": round(offset, 3),
+            "baseline_clock": None if baseline is None else round(baseline.cbtmin_clock, 3),
+            "baseline_sigma_h": None if baseline is None else round(baseline.sigma, 3),
+            "baseline_nights": 0 if baseline is None else baseline.n_nights,
+            "yesterday_clock": round(per_night_cbt[-1], 3),
+            "blend_theta": round(theta, 3),
+            "blend_mode": blend.mode,
+            "blend_w_baseline": round(blend.w_baseline, 3),
+            "blend_w_yesterday": round(blend.w_yesterday, 3),
+            "blend_delta_h": round(blend.delta, 3),
         },
         "features": {
             "direction_se_h": round(se_dir, 3),
