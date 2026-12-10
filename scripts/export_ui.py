@@ -9,7 +9,12 @@
 
 用法::
 
-    python scripts/export_ui.py --nights 7 --offset 1.2
+    python scripts/export_ui.py --tendency early --scenario delayed
+
+默认 ``--scenario auto``：分型由数据算出，不覆盖。显式给 ``--scenario``
+只用于生成**演示**卡片，必须在 ui/sample_plan.json 的生成记录里写明参数；
+真实数据路径（scripts/plan_real.py）没有这个参数，也不允许覆盖分型。
+默认 ``--tendency typical``：干预前固有倾向由调用方给出，不拿当次估计反推。
 """
 
 from __future__ import annotations
@@ -31,8 +36,10 @@ def main() -> int:
     ap.add_argument("--offset", type=float, default=None, help="不填则由目标基线算")
     ap.add_argument("--bias", type=float, default=None)
     ap.add_argument("--no-thermal", action="store_true")
-    ap.add_argument("--scenario", default="delayed")
-    ap.add_argument("--tendency", choices=("auto", "early", "typical", "late"), default="auto")
+    ap.add_argument("--scenario", default="auto",
+                    help="auto=数据驱动（默认）；其余取值仅演示用强制分型")
+    ap.add_argument("--tendency", choices=("auto", "early", "typical", "late"), default="typical",
+                    help="干预前固有倾向；auto 为演示代理，真实路径不得使用")
     args = ap.parse_args()
 
     payload = assemble(
@@ -57,6 +64,7 @@ def main() -> int:
     # 为什么 JSON 与 JS 共用同一个 text 字符串：JS 只是 JSON 的包装，
     # 同源生成保证两份文件永不漂移。
     print(f"written: ui/sample_plan.json ({len(text)} bytes), ui/sample_plan.js")
+    print(f"params: --tendency {args.tendency} --scenario {args.scenario} --nights {args.nights}")
     return 0
 
 

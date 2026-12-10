@@ -107,7 +107,7 @@ night_illuminance_cap = 10.0   # melanopic EDI，Brown 2022
 | 参数唯一来源 `config.py`，禁止在层内写死阈值 | ✅ 已遵守 |
 | 每个参数标注 LIT / SET / CONS | ✅ 已遵守 |
 | 新增设定值必须能被敏感性分析扫到 | ⚠️ `bias_upper_by_phenotype` 尚未纳入扫描 |
-| 安全参数只定义一次 | ✅ **已修**：删掉 `SafetyParams.max_shift_per_day`，唯一来源为 `PlannerParams.max_shift_per_day`（2026-12-03，见 `param-provenance.md` F2） |
+| 安全参数只定义一次 | ✅ 已修：`SafetyParams.max_shift_per_day` 已删，唯一来源为 `PlannerParams.max_shift_per_day`（2026-12-03，见 `param-provenance.md` F2）。删除与 `TargetParams` 新增同在 #36，本条在 #36 合入后核实 |
 
 ### 一句话
 

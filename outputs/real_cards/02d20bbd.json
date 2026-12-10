@@ -5,12 +5,13 @@
     "cbtmin_clock": 6.166,
     "bed_clock": 22.825,
     "sleep_end_h": 8.86,
-    "tendency": "late",
-    "target_baseline_clock": 4.25,
-    "offset_h": 1.916
+    "tendency": "typical",
+    "tendency_source": "调用方传入的干预前固有倾向（--tendency），非当次估计反推",
+    "target_baseline_clock": 3.5,
+    "offset_h": 2.666
   },
   "features": {
-    "direction_se_h": 1.294,
+    "direction_spread_h": 1.294,
     "sleep_efficiency_last": 0.71,
     "sleep_efficiency_baseline": 0.872,
     "waso_min_last": 88.0,
@@ -34,11 +35,15 @@
   },
   "degradation": {
     "level": "safe",
-    "note": "σ_tau = 3.01 h，进入安全模式：冻结处方"
+    "note": "σ_tau = 3.01 h，进入安全模式：冻结处方",
+    "missing_rate": 0.037,
+    "freeze_triggers": [
+      "σ_tau = 3.01 h"
+    ]
   },
   "plan": {
     "give_light": false,
-    "reason": "安全模式：σ_tau = 3.01 h（或缺失率 > 50%），冻结处方、保留监测",
+    "reason": "安全模式：σ_tau = 3.01 h，冻结处方、保留监测",
     "clock": null,
     "dose_kedi_h": null,
     "duration_min": null,

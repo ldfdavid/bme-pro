@@ -8,17 +8,26 @@
 
 | 维度 | 数据来源 |
 |---|---|
-| 方向 | 逐夜锚点 → ``offset / (σ_rand/√n)``，**只用随机误差判方向**，偏倚不参与分类 |
+| 方向 | 逐夜锚点 → ``offset / 逐夜离散度(SD)``，只用随机误差判方向，偏倚不参与分类 |
 | 碎片化 | ``Sleep_state`` 的睡眠效率 / WASO / 觉醒次数，阈值来自 ``gates.Baseline`` |
 | 低振幅 | ``ScanWatch_Steps`` 的日尺度相对振幅 RA = (M10−L5)/(M10+L5) |
 | 小睡 | 主睡段以外、时长 < 2 h 的睡眠块 |
 
 刻意保持窄：只用行为族锚点（数据无体温列），温度族不参与。
 
+复审 #35/#36 后的固定口径
+------------------------
+- ``--tendency`` 是**干预前**固有倾向，由病史给出，默认 typical；不拿当次 CBTmin
+  反推（那会让基线跟着患者跑，实测 4.00 h → 前移 0.50 h、4.01 h → 后移 0.24 h）。
+- 缺失率 = 1 − 有效夜数 / 观测日历跨度天数，传给 ``degrade``；冻结文案按实际
+  触发条件生成，不再恒写「或缺失率 > 50%」。
+- 振幅不可用时传 ``None``，依据写「未参与」，不再两边都置 1.0 后写「三维均在阈内」。
+- 方向分母是逐夜离散度 **SD**，全链字段名 ``spread_hours``，不叫 SE。
+
 用法::
 
-    python scripts/plan_real.py --data "D:/data/Sleepmat_Watch_Data" \
-        --pids P01 P02 P03 --out outputs/real_cards
+    python scripts/plan_real.py --data <本机数据根目录>/Sleepmat_Watch_Data \
+        --pids 02d20bbd 031b4af5 0b918943 --tendency typical --out outputs/real_cards
 """
 
 from __future__ import annotations
@@ -35,7 +44,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from adlight.config import DEFAULT_CONFIG, bias_upper, target_cbtmin_clock  # noqa: E402
 from adlight.decision import planner  # noqa: E402
-from adlight.decision.features import m10_l5, nap_minutes, relative_amplitude  # noqa: E402
+from adlight.decision.features import m10_l5, relative_amplitude  # noqa: E402
 from adlight.decision.gates import Baseline, degrade  # noqa: E402
 from adlight.decision.phenotyping import DirectionInput, FeatureInput, phenotype, strategy  # noqa: E402
 from adlight.sensing import anchors, readers  # noqa: E402
@@ -56,7 +65,12 @@ def _baseline_upper(values: list[float]) -> tuple[float, float]:
 
 
 def _blocks(state) -> list[tuple[object, object, float]]:
-    """把 epoch 级睡眠分期聚成块：(start, end, 时长h)，含小睡。"""
+    """把 epoch 级睡眠分期聚成块：(start, end, 时长h)，含小睡。
+
+    切块规则：相邻 epoch 间隔 > 1 h 视为新块。由此得到的日小睡总量是**上界**——
+    同一日内被短觉醒隔开的多个睡眠块会各自计块并累加，设备半天无记录的日子
+    也按完整日计入。口径见 outputs/real_cards/README.md，不在此处改数据。
+    """
     asleep = state[state["state_value"].between(1, 3)]
     if asleep.empty:
         return []
@@ -92,7 +106,20 @@ def _daily_activity(p: readers.Participant, tz: str) -> dict[object, float]:
     return out
 
 
-def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG) -> dict:
+def _missing_rate(df) -> float:
+    """有效夜数相对观测日历跨度的缺失比例。
+
+    口径：跨度 = 首夜日期到末夜日期的自然日数（含首尾）；跨度内没有有效夜
+    的日子算缺失。数据只覆盖部分日期时不外推到跨度之外。
+    """
+    first_day = df["start"].min().date()
+    last_day = df["start"].max().date()
+    span_days = (last_day - first_day).days + 1
+    return max(0.0, 1.0 - len(df) / max(span_days, 1))
+
+
+def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG,
+               tendency: str = "typical") -> dict:
     df = p.nights(tz=tz)
     if df.empty or len(df) < 3:
         return {"pid": p.pid, "error": f"有效夜数不足（{len(df)} < 3），无法估计相位"}
@@ -112,15 +139,15 @@ def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG) -> dict:
     bed_clock = anchors.circular_median([n.bed for n in nights])
     sleep_end = statistics.fmean(n.duration for n in nights)
 
-    # 方向：分母用「逐夜估计的离散度」——个体随机波动，不含系统偏倚
+    # 方向：分母用「逐夜估计的离散度 SD」——个体随机波动，不含系统偏倚
     # （用均值的标准误 σ/√n 会随夜数趋近 0，导致任何偏移都被判成 delayed）
     per_night_cbt = [(n.wake - 2.0) % 24.0 for n in nights]
     center = anchors.circular_median(per_night_cbt)
     spread = (sum((((v - center + 12.0) % 24.0) - 12.0) ** 2 for v in per_night_cbt)
               / max(len(per_night_cbt) - 1, 1)) ** 0.5
-    se_dir = max(spread, cfg.confidence.sigma_floor)
+    spread_dir = max(spread, cfg.confidence.sigma_floor)
 
-    tendency = planner.classify_tendency([est.cbtmin], cfg)
+    # 倾向由调用方（病史）给出，不用当次估计反推
     offset = planner.phase_offset(est.cbtmin, tendency, cfg)
 
     # 碎片化：阈值来自正式基线
@@ -153,6 +180,7 @@ def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG) -> dict:
     ra_days = sorted(ra_by_day.items())
     ra_base = statistics.median([v for _d, v in ra_days[:7]]) if len(ra_days) >= 7 else None
     ra_now = statistics.median([v for _d, v in ra_days[-3:]]) if ra_days else None
+    amp_available = ra_now is not None and ra_base is not None
 
     feat = FeatureInput(
         sleep_efficiency=nights[-1].sleep_efficiency,
@@ -163,32 +191,39 @@ def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG) -> dict:
         awakenings_p90=awake_upper,
         nap_min=nap_last,
         nap_p90=nap_p90,
-        # RA 只有"当前值与基线都可用"时才参与判断；否则两边同值，绝不误判下降
-        amplitude=ra_now if (ra_now is not None and ra_base is not None) else 1.0,
-        amplitude_baseline=ra_base if (ra_now is not None and ra_base is not None) else 1.0,
+        # 不可用时传 None，由 phenotyping 写「振幅不可用，未参与」
+        amplitude=ra_now if amp_available else None,
+        amplitude_baseline=ra_base if amp_available else None,
     )
-    ph, reasons = phenotype(DirectionInput(offset, max(se_dir, cfg.confidence.sigma_floor)), feat)
+    ph, reasons = phenotype(DirectionInput(offset, max(spread_dir, cfg.confidence.sigma_floor)), feat)
 
     b = bias_upper(ph, cfg)
     sigma_rand = cfg.anchor.sigma_behavioral
     tau_sigma = error_budget.tau_sigma(b, sigma_rand, len(nights))
+    missing_rate = _missing_rate(df)
     deg = degrade(
-        missing_rate=0.0,
+        missing_rate=missing_rate,
         tau_sigma=tau_sigma,
         bias_upper=b,
         sigma_random=sigma_rand,
         nights=len(nights),
     )
+    freeze_triggers = []
+    if deg.level == "safe" and tau_sigma >= 3.0:
+        freeze_triggers.append(f"σ_tau = {tau_sigma:.2f} h")
+    if deg.level == "safe" and missing_rate > 0.5:
+        freeze_triggers.append(f"缺失率 = {missing_rate:.0%}")
 
     night = planner.NightContext(
         cbtmin=(est.cbtmin - bed_clock) % 24.0,
         sleep_end=round(sleep_end, 2),
         bed_clock=round(bed_clock, 2),
         phenotype=ph,
-        se_hours=round(max(se_dir, cfg.confidence.sigma_floor), 3),
+        spread_hours=round(max(spread_dir, cfg.confidence.sigma_floor), 3),
         offset=round(offset, 3),
         tau_sigma=round(tau_sigma, 3),
         degradation=deg.level,
+        missing_rate=round(missing_rate, 3),
     )
     plan = planner.build_plan(night, cfg, date=date.today().isoformat())
 
@@ -200,11 +235,12 @@ def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG) -> dict:
             "bed_clock": round(bed_clock, 3),
             "sleep_end_h": round(sleep_end, 2),
             "tendency": tendency,
+            "tendency_source": "调用方传入的干预前固有倾向（--tendency），非当次估计反推",
             "target_baseline_clock": round(target_cbtmin_clock(tendency, cfg), 3),
             "offset_h": round(offset, 3),
         },
         "features": {
-            "direction_se_h": round(se_dir, 3),
+            "direction_spread_h": round(spread_dir, 3),
             "sleep_efficiency_last": round(nights[-1].sleep_efficiency, 3),
             "sleep_efficiency_baseline": round(se_point, 3),
             "waso_min_last": round(waso[-1], 1),
@@ -216,10 +252,15 @@ def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG) -> dict:
             "relative_amplitude": None if ra_now is None else round(ra_now, 4),
             "relative_amplitude_baseline": None if ra_base is None else round(ra_base, 4),
             "n_ra_days": len(ra_days),
-            "amplitude_note": None if (ra_now is not None and ra_base is not None) else "L5=0 或有效日不足（RA 饱和/覆盖不足），振幅维度不可用",
+            "amplitude_note": None if amp_available else "L5=0 或有效日不足（RA 饱和/覆盖不足），振幅维度不可用",
         },
         "phenotype": {"key": ph, "reasons": reasons, "strategy": strategy(ph)},
-        "degradation": {"level": deg.level, "note": deg.note},
+        "degradation": {
+            "level": deg.level,
+            "note": deg.note,
+            "missing_rate": round(missing_rate, 3),
+            "freeze_triggers": freeze_triggers,
+        },
         "plan": {
             "give_light": plan.give_light,
             "reason": plan.reason,
@@ -239,6 +280,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True, help="Sleepmat_Watch_Data 根目录")
     ap.add_argument("--pids", nargs="+", default=None, help="参与者 id；不填则取前 3 个")
+    ap.add_argument("--tendency", choices=("early", "typical", "late"), default="typical",
+                    help="干预前固有倾向，由病史给出；不拿当次估计反推")
     ap.add_argument("--tz", default="Europe/London", help="数据时区")
     ap.add_argument("--out", type=Path, default=None, help="输出目录（每个 pid 一个 json）")
     args = ap.parse_args()
@@ -248,13 +291,20 @@ def main() -> int:
         print(f"未在 {args.data} 下找到参与者目录", file=sys.stderr)
         return 2
 
-    chosen = participants if not args.pids else [p for p in participants if p.pid in set(args.pids)]
-    if not args.pids:
+    if args.pids:
+        known = {p.pid for p in participants}
+        unknown = [x for x in args.pids if x not in known]
+        if unknown:
+            sample = ", ".join(sorted(known)[:10])
+            print(f"未知 pid：{', '.join(unknown)}；可用 id（前 10）：{sample}", file=sys.stderr)
+            return 2
+        chosen = [p for p in participants if p.pid in set(args.pids)]
+    else:
         chosen = participants[:3]
 
     cards = []
     for p in chosen:
-        card = build_card(p, args.tz)
+        card = build_card(p, args.tz, tendency=args.tendency)
         cards.append(card)
         print(json.dumps(card, ensure_ascii=False, indent=2))
 
