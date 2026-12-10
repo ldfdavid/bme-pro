@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # pin actions/checkout v4（SHA 核对于 2026-12-10）
 
       - name: 安装 uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@3e86134580f53b6e7d3e5825e6df44a56d58e1f6  # pin astral-sh/setup-uv v5（SHA 核对于 2026-12-10）
         with:
           python-version: "3.12"
           enable-cache: true

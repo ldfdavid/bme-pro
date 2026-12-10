@@ -61,11 +61,12 @@ Generate new token，勾 `repo`，生成后复制保存；之后 clone 时把 to
 ## 二、首次拉取 + 建环境
 
 ```bash
-git clone git@github.com:zly22080601ZLY/bme-pro.git   # 用 SSH
-# 或 HTTPS：git clone https://github.com/zly22080601ZLY/bme-pro.git
+git clone git@github.com:ldfdavid/bme-pro.git   # 用 SSH
+# 或 HTTPS：git clone https://github.com/ldfdavid/bme-pro.git
 cd bme-pro
 uv sync
-uv run python -m unittest discover -s tests -t tests   # 看到 71 tests OK 就对了
+uv run python -m unittest discover -s tests -t tests   # 看到 158 tests OK 就对了
+# （测试数 2026-12-10 由旧值 71 更正；最终值由组长收尾统一）
 ```
 
 > 注意：把仓库 clone 到自己电脑的普通目录里，**不要放进网盘/Dropbox/OneDrive/坚果云同步目录**，会损坏 `.git`。
@@ -95,7 +96,7 @@ git switch -c <你的代号>-<改什么>
 # 4) 跑测试，必须全绿
 uv run python -m unittest discover -s tests -t tests
 
-# 5) 只 add 自己改的文件（不要 git add . ！）
+# 5) 明确列出文件后逐个 git add（绝不 git add . ！）
 git add src/adlight/sensing/readers.py   # 换成你自己的文件
 git commit -m "sensing: 修正时区排序"     # 格式：<层>: <做了什么>
 
@@ -157,7 +158,7 @@ git shortlog -sn -e --all
 git switch main && git pull --rebase
 git switch <你的分支> && git rebase main
 # 打开报冲突的文件，保留正确的部分
-git add .
+git add <逐个列出解决完冲突的文件>    # 绝不 git add .，防止把数据/缓存带进提交
 git rebase --continue
 git push --force-with-lease    # 只对自己的分支可以；永远不要对 main
 ```
@@ -235,4 +236,3 @@ git push --force-with-lease    # 只对自己的分支可以；永远不要对 m
 - 决定不做 → 写清原因再 Close
 
 **不要直接删 Issue**：删了就查不到「为什么当时没做」。
-

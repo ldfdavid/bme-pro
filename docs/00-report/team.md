@@ -49,8 +49,12 @@
 |---|---|---|
 | zly22080601ZLY | 项目负责人 / 系统设计 | 参数真相源、决策与执行层、安全、架构决策 |
 | ldfdavid | 数据处理与算法仿真 | 感知层、验证、脚本、数据、兼容层 |
-| C | UI/UX 与前端原型 | 照护者终端、反馈层、采集设备选型 |
-| D | 文献调研与报告统筹 | 文献、报告、图 |
+| C（gfyJohn，高斐杨） | UI/UX 与前端原型 | 照护者终端、反馈层、采集设备选型 |
+| D（duyixuan321） | 文献调研与报告统筹 | 文献、报告、图 |
+
+> C/D 账号按 `git log --format='%an <%ae>' | sort -u` 核实：
+> C = 高斐杨，noreply 邮箱 `362599138+gfyJohn@users.noreply.github.com` 指向 GitHub 账号 gfyJohn；
+> D = duyixuan321，提交邮箱为 163 邮箱，GitHub 账号名待 GitHub 侧最终确认（如不符请更正）。
 
 ## 提交纪律
 

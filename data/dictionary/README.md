@@ -1,6 +1,7 @@
 # 数据字典（Data Dictionary）
 
-本目录入库、原始数据不入库。字段定义见 [`fields.md`](fields.md)。
+本目录（字段字典）入库；原始数据不入库；仓库只含读取器、字典与按 outputs
+纪律入库的伪名派生汇总。字段定义见 [`fields.md`](fields.md)。
 
 ## 状态
 

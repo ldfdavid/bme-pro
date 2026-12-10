@@ -27,9 +27,12 @@ sensing  →  anchors / thermal / phase / quality / io / readers
 decision →  gates / baseline / phenotyping / prc_model / planner / state_machine
 execution→  light（光参数 + 夜间三级确认）
 feedback →  records（事件 / 依从性 / 相移代理）
+公共     →  circular（圆周统计单一实现源：wrap / wrap_pm / circular_median）
 ```
 
 层的边界只允许单向依赖：`sensing → decision → execution → feedback`，反向依赖一律视为设计缺陷。
+圆周统计已收敛到单一实现 `src/adlight/circular.py`（2026-12-10：`anchors` 与
+`planner` 曾各有一份 `circular_median` 且算法不同，边界行为不一致，已统一）。
 
 ## 三、约定
 

@@ -14,9 +14,10 @@
 
 ## 光暴露限幅
 
-参照 ICNIRP 2013 对非相干可见与红外辐射的曝辐限值，约束最大辐照度与累积剂量。
-当前实现只在 `LightCommand.max_irradiance_note` 留了说明字段，**逐波长的辐照度计算尚未实现**——
-这一条必须在接入真实灯具前补上，否则"安全"只是文档层面的。
+光生物安全**依赖灯具 IEC 62471 认证**；系统不实现 ICNIRP 2013 逐波长辐照度 /
+累积剂量计算（已知缺口 4）。当前实现只在 `LightCommand.max_irradiance_note`
+留了说明字段（与 `config.safety.icnirp_note` 同文），这一条必须在接入真实灯具前补上，
+否则"安全"只是文档层面的。
 
 ## 夜间照明
 
@@ -54,39 +55,39 @@ night_illuminance_cap = 10.0   # melanopic EDI，Brown 2022
 
 | 约束 | 判定位置 | 触发后 |
 |---|---|---|
-| 有效性门：物理不可能值、伪迹 ≥50%、缺失 ≥90% → **删除**，且必须带原因码 | `decision/gates.py:40` | 该段不进任何后续计算 |
-| 常态性门：偏离 ≥2 SD → **只标记，不删除** | `decision/gates.py:76` | 降权，进事件档案 |
-| 通道不适格：`q·a·c < 0.3` 的通道不参与相位估计 | `decision/state_machine.py:52` | 该通道剔除 |
-| 至少保留一个通道 | `decision/state_machine.py:47` | 全被排除则降级到固定锚点，不用相位估计 |
-| 温度通道方向检验：夜间 DPG 均值 − 日间 ≥ 0.4 °C | `sensing/thermal.py:216` | 不过则整条温度链路弃用 |
-| 温度通道增益门：峰谷差 ≥ 0.8 °C | `sensing/thermal.py:220` | 同上（效应器受损时可见地失效） |
+| 有效性门：物理不可能值、伪迹 ≥50%、缺失 ≥90% → **删除**，且必须带原因码 | `decision/gates.py`（`validity_gate`） | 该段不进任何后续计算 |
+| 常态性门：偏离 ≥2 SD → **只标记，不删除** | `decision/gates.py`（`normality_gate`） | 降权，进事件档案 |
+| 通道不适格：`q·a·c < 0.3` 的通道不参与相位估计 | `decision/state_machine.py`（`Channel.eligible`） | 该通道剔除 |
+| 至少保留一个通道 | `decision/state_machine.py`（`channel_weights`） | 全被排除则降级到固定锚点，不用相位估计 |
+| 温度通道方向检验：夜间 DPG 均值 − 日间 ≥ 0.4 °C | `sensing/thermal.py`（`diagnose`，`config.anchor.thermal_direction_gate`） | 不过则整条温度链路弃用 |
+| 温度通道增益门：峰谷差 ≥ 0.8 °C | `sensing/thermal.py`（`diagnose`，`config.anchor.amplitude_gate`） | 同上（效应器受损时可见地失效） |
 | 单族估计不得声称可靠性 | `sensing/anchors.py`（`fuse`） | `notes` 写入“无跨族校验” |
 
 ### 决策层 `decision`
 
 | 约束 | 判定位置 | 触发后 |
 |---|---|---|
-| 单日相移 ≤ 0.5 h | `decision/planner.py:228` | 反解剂量时先满足；反解失败即剔除候选 |
-| CBTmin 邻域禁光：圆周距离 < 1.7 h | `decision/planner.py:177` | 候选剔除 |
-| 无治疗窗 τ ∈ (6.7, 12.7) | `decision/planner.py:179` | 候选剔除 |
-| 后移段距就寝 ≥ 3 h | `decision/planner.py:184` | 候选剔除 |
+| 单日相移 ≤ 0.5 h | `decision/planner.py`（`build_plan` / `target_shift`） | 反解剂量时先满足；反解失败即剔除候选 |
+| CBTmin 邻域禁光：圆周距离 < 1.7 h | `decision/planner.py`（`_hard_filters`） | 候选剔除 |
+| 无治疗窗 τ ∈ (6.7, 12.7) | `decision/planner.py`（`_hard_filters`） | 候选剔除 |
+| 后移段距就寝 ≥ 3 h | `decision/planner.py`（`_hard_filters`） | 候选剔除 |
 | 与睡眠段重叠（含 0.5 h 间隔） | `decision/planner.py`（`_overlaps_sleep`） | 候选剔除 |
 | 单次剂量 ≤ 1.5 kEDI·h | `config.planner.max_executable_dose` | 超上限按上限截断（不是剔除，见 planner 模块 docstring） |
-| 弃权：最优候选比“不给光”好不过 0.05 h | `decision/planner.py:258` | 输出“今日不给光” |
-| 维持模式：σ_tau > 1.0 h → 单日上限压到 0.25 h | `decision/planner.py:231` | 只做维持，不做纠正 |
-| 降级：σ_tau ≥ 3.0 h 或缺失 > 50% → 安全模式 | `decision/gates.py:172` | 冻结处方、保留监测 |
-| 连续 3 天无有效数据 → 停光 | `decision/state_machine.py:96` | S6 并转人工随访 |
-| 临床联锁（房颤、急性病、眼科手术） | `decision/state_machine.py:92` | S7，一律不给光 |
+| 弃权：最优候选比“不给光”好不过 0.05 h | `decision/planner.py`（`build_plan`，`ambiguity_margin`） | 输出“今日不给光” |
+| 维持模式：σ_tau > 1.2 h（`bias_robust_width`）→ 单日上限压到 0.25 h | `decision/planner.py`（`build_plan`） | 只做维持，不做纠正 |
+| 降级：σ_tau ≥ 3.0 h → 安全模式（缺失率不再单独触发降级） | `decision/gates.py`（`degrade`） | 冻结处方、保留监测 |
+| 连续 3 天无有效数据 → 停光 | `decision/state_machine.py`（`next_state`） | S6 并转人工随访 |
+| 临床联锁（房颤、急性病、眼科手术） | `decision/state_machine.py`（`next_state`） | S7，一律不给光 |
 
 ### 执行层 `execution`
 
 | 约束 | 判定位置 | 触发后 |
 |---|---|---|
-| 夜间照明 ≤ 10 lx（melanopic EDI） | `execution/light.py:105` | 硬上限，不计入治疗剂量 |
-| 三级确认：两类通道 ±10 min 同向 | `execution/light.py:93` | 单设备通道或缺失 → 0 lx |
-| 确认觉醒之外还须“有安抚需求” | `execution/light.py:98` | 安静清醒不给光 |
-| 5 min 冷却期 | `execution/light.py:101` | 防反复亮灭 |
-| 60 s 爬坡、20 min 自动熄灭 | `execution/light.py:57` | 即使判断错误，暴露量有界 |
+| 夜间照明 ≤ 10 lx（melanopic EDI） | `execution/light.py`（`night_gate`，`config.safety.night_illuminance_cap`） | 硬上限，不计入治疗剂量 |
+| 三级确认：两类通道 ±10 min 同向 | `execution/light.py`（`night_gate`） | 单设备通道或缺失 → 0 lx |
+| 确认觉醒之外还须“有安抚需求” | `execution/light.py`（`night_gate`） | 安静清醒不给光 |
+| 5 min 冷却期 | `execution/light.py`（`night_gate`） | 防反复亮灭 |
+| 60 s 爬坡、20 min 自动熄灭 | `execution/light.py`（`LightCommand`） | 即使判断错误，暴露量有界 |
 | 处方可回退 | （待实现） | 保留上一有效处方 |
 | ICNIRP 辐照度与累积剂量 | `execution/light.py`（仅说明字段） | **未实现逐波长计算** |
 
@@ -94,17 +95,17 @@ night_illuminance_cap = 10.0   # melanopic EDI，Brown 2022
 
 | 约束 | 判定位置 | 触发后 |
 |---|---|---|
-| 依从性只算“灯亮没亮”，不算剂量比 | `feedback/records.py:42` | 禁止反推实测剂量 |
-| 依从性下降先归因，**不得提高照度或延长时长补偿** | `feedback/records.py:102` | 只许改时段、缩时长、拆分或暂停 |
-| 连续 3 次拒绝同类建议 → 降级为仅监测 | `feedback/records.py:87` | 转人工评估 |
-| 相移代理不外推为疗效 | `feedback/records.py:61` | 仅作描述，不归因于光 |
+| 依从性只算“灯亮没亮”，不算剂量比 | `feedback/records.py`（`Adherence.ratio`） | 禁止反推实测剂量 |
+| 依从性下降先归因，**不得提高照度或延长时长补偿** | `feedback/records.py`（`adherence_response`） | 只许改时段、缩时长、拆分或暂停 |
+| 连续 3 次拒绝同类建议 → 降级为仅监测 | `feedback/records.py`（`should_downgrade`） | 转人工评估 |
+| 相移代理不外推为疗效 | `feedback/records.py`（`PhaseProxy.drift`） | 仅作描述，不归因于光 |
 | 事件与连续序列分开记录 | `feedback/records.py`（`Event`） | 防止“用药事件”被平滑成“节律变化” |
 
 ### 横切
 
 | 约束 | 现状 |
 |---|---|
-| 参数唯一来源 `config.py`，禁止在层内写死阈值 | ✅ 已遵守 |
+| 参数唯一来源 `config.py`，禁止在层内写死阈值 | ✅ 已遵守（例外已修复：2026-12-10 收编 `thermal.py` 硬编码的方向门槛 0.4 °C、晨降沿 0.5 °C 与 `ekf.py` 的噪声/先验参数，见 `config.anchor.thermal_direction_gate` / `morning_fall_drop` / `config.EKFParams`；此前这两处曾违反本条） |
 | 每个参数标注 LIT / SET / CONS | ✅ 已遵守 |
 | 新增设定值必须能被敏感性分析扫到 | ⚠️ `bias_upper_by_phenotype` 尚未纳入扫描 |
 | 安全参数只定义一次 | ✅ 已修：`SafetyParams.max_shift_per_day` 已删，唯一来源为 `PlannerParams.max_shift_per_day`（2026-12-03，见 `param-provenance.md` F2）。删除与 `TargetParams` 新增同在 #36，本条在 #36 合入后核实 |

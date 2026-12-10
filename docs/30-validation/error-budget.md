@@ -3,6 +3,7 @@
 > 复现：`uv run python scripts/run_error_budget.py` → `outputs/error_budget_7x5.csv`。
 > 公式唯一来源 `src/adlight/validation/error_budget.py`；推导见
 > [`bias-vs-noise.md`](bias-vs-noise.md) 与 ADR-0003。
+> 2026-12-10 修复重跑：本表数值未变（已验证）。
 
 ## 口径
 
@@ -23,18 +24,20 @@ loss(e) = 1 − exp(−e² / (2·2.0²))   σ_peak = 2.0 h
 | 3.0 h | 75.0% | 70.3% | 68.7% | 68.1% | 67.8% |
 | 3.9 h | 88.5% | 86.3% | 85.6% | 85.3% | 85.2% |
 
-`bias-vs-noise.md` 第四节的旧表用 σ = 1.5 h，本表按 config 现值 1.45 h 重算，
-差异 ≤ 1.4 个百分点；旧表已同步替换。
+两表同源：`bias-vs-noise.md` 第三节与本表均按 config 现值 σ = 1.45 h 计算，
+数值完全一致（2026-12-10 已同步清除 σ = 1.5 的旧表残留）。
 
 ## 与温度族条件界对齐
 
 - 行为锚 σ = 1.45 h 取自 Mayer 2025 体动预测 MAE 1.4 h（`config.py` 字段注明来源）；
   温度族 σ_thermal = 0.6 h 是**设定值**，本期无真实皮温记录（见
   [`thermal-bound.md`](thermal-bound.md)）。两族不能直接相减，也不共用一张表。
-- b ≳ 1 h 时任何夜数都达不到 10% 损失：b = 1.0 h 到 30 夜仍有 12.5%。
-  所以报告只能给条件界，不给「需要 N 夜」的点估计。
-- `nights_needed(b, 1.45, 0.10)` 在 b ≥ 1.296 h 时返回 `None`（`error_budget.py:56`），
-  与上表第 3 行以下的平台一致。
+- b ≥ 0.918 h（= √(−8·ln 0.9)）时任何夜数都达不到 10% 损失：
+  b = 1.0 h 到 30 夜仍有 12.5%，渐近值 11.75%。所以报告只能给条件界，
+  不给「需要 N 夜」的点估计。
+- `nights_needed(b, 1.45, 0.10)` 在 b ≥ 0.918 h（约 0.92 h）时返回 `None`
+  （`error_budget.py:56` 的 e_max = √(−8·ln 0.9) 判据），与上表第 3 行
+  以下的平台一致。
 
 ## 报告落点
 

@@ -21,7 +21,17 @@
 2. 决策层用 `σ_tau`（含 b）而不是 `σ_rand` 作为不确定度，进入降级与置信度
 3. 各分型给偏倚上界 `bias_upper_by_phenotype`（稳定 1.0 h、碎片/合并 3.0 h、提前/延迟 1.5 h）
 4. 新增 `planner.bias_sensitivity`：扫 b ∈ [−3, +3] h，输出处方在偏倚下的漂移
+   （**展示面板**，不参与决策）
 5. 指标按分型分层报（`validation/indicators.stratify`）
+6. `build_plan` 弃权接线：以可行偏倚区间 [−b̂, +b̂] 检查真实 τ 是否落入
+   禁光区 / 无治疗窗 / 反向叶，落则弃权——不是「把 b 估出来」，而是
+   「b 在可行区间内取任何值，处方都不得把光打进硬禁区」
+
+> 2026-12-10 修订（互锁 bug 修复）：`bias_robust_width` 由 1.0 改为 **1.2**
+> （= 1.2 × `bias_upper_by_phenotype["stable"]`，与 `consistency_gap` 的
+> 1.2×SD 判据同口径）。旧值 1.0 与「σ_tau ≥ b̂ ≥ 1.0」互锁，使纠正档对
+> 全部 6 个分型不可达（stable b̂ = 1.0 时 σ_tau 恒 ≥ 1.0，其余分型 b̂ 更大）。
+> 推导见 config.py 字段注释与 docs/param-provenance.md 九·A（A8）。
 
 ## 理由
 
@@ -39,3 +49,7 @@
 
 `tests/test_error_budget.py` 校验渐近性（n→∞ 时 e→b）与幅度损失数值；
 文档 [`30-validation/bias-vs-noise.md`](../30-validation/bias-vs-noise.md) 给出完整表。
+
+误差预算无解阈值：`nights_needed(b, 1.45, 0.10)` 在 b ≥ 0.918 h
+（= √(−8·ln 0.9)）时返回 `None`——旧文档曾把无解阈值写成 1.3 h 量级，
+与代码不符，2026-12-10 已同步为 0.918 h。

@@ -1,13 +1,14 @@
 # 工作计划与周报
 
 > 一页纸看进度。**每周五更新**：由 D 汇总，A 复核。
-> 成员代号对应 [`team.md`](team.md)：A = zly22080601ZLY，B = ldfdavid，C、D 暂用代号。
+> 成员代号对应 [`team.md`](team.md)：A = zly22080601ZLY，B = ldfdavid，
+> C = gfyJohn（高斐杨），D = duyixuan321（按 git log 提交者核实，见 team.md）。
 
 ## 〇、进度快照（2026-11-30）
 
 | 已合并 | 状态 |
 |---|---|
-| 四层包结构 + 71 项测试 | ✅ |
+| 四层包结构 + 158 项测试 | ✅（测试数 2026-12-10 由旧值 71 更正；最终值由组长收尾统一） |
 | PRC 双高斯模型 + 给光点反解 | ✅ |
 | 照护者操作台（状态/用药/手动指令） | ✅ PR #3 |
 | 采集设备选型骨架（原始数据 + 双点皮温） | ✅ PR #5 |
@@ -79,7 +80,7 @@
 | W1 | **D2** §3 为什么剂量不可比（机制压缩到 3 段 + melanopic EDI） | 一节 markdown（`10-literature/deliverable/w1-s3-pathway-dosimetry-2026-12-05-v1.md`） | 不与报告 1.2 节重复 | ✅ |
 | W2 | **D3** §4 为什么瓶颈是时点（PRC 共识 + 参数缺口） | 一节 markdown | 引用 ≥5 篇 | ✅ |
 | W2 | **D4** §5 相位估计（行为锚上限、偏倚不可测、温度通道） | 一节 markdown | 与 `docs/30-validation/` 口径一致 | ✅ |
-| W2 | **D5** 建 `refs.bib`（`matrix.md` 里 16 条） | `docs/10-literature/refs.bib` | key 与 matrix 一致 | ✅ |
+| W2 | **D5** 建 `refs.bib`（`matrix.md` 15 条 + 标准/规范 3 条 + `sthilaire2012`） | `docs/10-literature/refs.bib` | key 与 matrix 对齐（2026-12-10 补 `gradisar2004` / `blessing2026` / `sthilaire2012`，删 `mitolo2018` 行，统一 `vanMaanen2016` 大小写） | ✅（按实际核对） |
 | W3 | **D6** 文献定稿；终稿整合排版 | 终稿 v1 | 页数 ≤10 | ✅ |
 | W3 | **D7** 图表统一（字号、单位、中英文） | `figures/` | 全套风格一致 | ✅ |
 | W4 | **D8** 答辩 PPT；讲稿（光疗为何有效、节律与 AD） | PPT + 讲稿 | 每页一句话主张 | ✅ |
@@ -148,7 +149,7 @@
 状态列已全部改为 ✅。与验收标准有出入的两条如实记录，不改原验收标准：
 
 - **A2**：原写「至少 1 例走出降级/弃权路径」。三张真实卡片实际走到
-  安全冻结（`02d20bbd`）与 reduced 降级（`031b4af5`、`0b918943`），
+  安全冻结（`02d20bbd`）、reduced 维持档（`031b4af5`）与 normal 纠正档（`0b918943`），
   `ambiguity_margin` 的主动弃权分支未触发。按「降级 / 安全冻结」验收，
   不写成弃权路径已验收；见 `outputs/real_cards/README.md`。
 - **D8**：答辩 PPT 与讲稿见 `docs/00-report/`。

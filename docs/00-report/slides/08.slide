@@ -26,14 +26,14 @@
       <Text style={{ fontSize: 18, color: '#1A2230', width: 180 }}>delayed</Text>
       <Text style={{ fontSize: 18, color: '#1A2230', width: 260 }}>给光</Text>
       <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8', width: 240 }}>−0.25 h</Text>
-      <Text style={{ fontSize: 18, color: '#1A2230', width: 300 }}>0.383 kEDI·h</Text>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 300 }}>0.382 kEDI·h</Text>
     </Box>
     <Box style={{ width: '100%', height: 72, background: '#FFFFFF', border: '1px solid #D6DCE5', flexDirection: 'row', alignItems: 'center' }}>
       <Text style={{ fontSize: 18, color: '#1A2230', width: 220, paddingLeft: 16 }}>0b918943</Text>
       <Text style={{ fontSize: 18, color: '#1A2230', width: 180 }}>stable</Text>
       <Text style={{ fontSize: 18, color: '#1A2230', width: 260 }}>给光</Text>
-      <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8', width: 240 }}>−0.25 h</Text>
-      <Text style={{ fontSize: 18, color: '#1A2230', width: 300 }}>0.382 kEDI·h</Text>
+      <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8', width: 240 }}>−0.50 h</Text>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 300 }}>1.238 kEDI·h</Text>
     </Box>
     <Box style={{ width: '100%', height: 120, background: '#F0F5FC', borderRadius: 8, padding: 16, flexDirection: 'column', marginTop: 16 }}>
       <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#0E3F8C' }}>口径与不能外推的地方</Text>

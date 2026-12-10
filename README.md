@@ -39,7 +39,7 @@ uv sync                                               # 首次：按 .python-ver
 uv run python -m adlight.cli plan --demo               # 生成次日方案（合成数据）
 uv run python -m adlight.cli plan --demo --no-thermal  # 对照：只用行为锚
 uv run python scripts/export_ui.py --tendency early --scenario delayed  # 刷新 UI 演示样例
-uv run python -m unittest discover -s tests -t tests   # 134 项测试
+uv run python -m unittest discover -s tests -t tests   # 222 项测试
 ```
 
 Mac / Windows 统一用 uv，详见 [`docs/dev-env.md`](docs/dev-env.md)。
@@ -51,8 +51,8 @@ CBTmin    03:30  σ = 0.82 h  (fused)
   行为锚  04:27  睡眠中点 2.22 h + (时长/2 − 2) = +2.23 h
   温度锚  03:40  DPG 峰 4.17 h + Δ1 1.50 h
   温度锚  03:30  DPG 晨降 6.50 h - Δ2 1.00 h
-今日给光  07:00 – 07:30（中点 07:15）
-  剂量    0.38 kEDI·h，30 min，约 0.8 kEDI
+今日给光  07:15 – 07:45（中点 07:30）
+  剂量    0.38 kEDI·h，30 min，0.8 kEDI
   预测    Δφ̂ = -0.25 h（目标 -0.25 h）
 ```
 
@@ -70,29 +70,33 @@ CBTmin    03:30  σ = 0.82 h  (fused)
 e(n) = sqrt(b² + σ²/n)        n → ∞ 时 e → b
 ```
 
-- 偏倚小（b ≲ 0.7 h）时 3 夜即可把峰顶幅度损失压到 10% 以下
-- 偏倚大（b ≥ 1 h）时**任何夜数都达不到 10%**
+- 偏倚小（b ≲ 0.4 h，行为锚口径 σ = 1.45）时 3 夜可把峰顶幅度损失压到 10% 以下；
+  温度锚（σ = 0.6）时放宽到 b ≲ 0.7 h
+- 偏倚大（b ≥ 0.918 h，= √(−8·ln 0.9)）时**任何夜数都达不到 10%**
 - 因此"≥7 夜才能定型"只在 b ≲ 1.7 h 时划算；b 未知时，任何"需要多少夜"的规定都是拍脑袋
 
 完整的 7×5 误差表和推导见 [`docs/30-validation/bias-vs-noise.md`](docs/30-validation/bias-vs-noise.md)。
 系统对这件事的处理方式不是"装作没有"，而是：
 
-- `planner.bias_sensitivity`：在 b ∈ [−3, +3] h 上扫一遍，处方不稳就弃权
-- UI 的"偏倚敏感性"面板：把这份处方对未标定偏倚的依赖直接摆出来
+- `build_plan` 弃权接线：以可行偏倚区间 [−b̂, +b̂] 检查真实 τ 是否落入禁光区 /
+  无治疗窗 / 反向叶，落则弃权
+- `planner.bias_sensitivity` 本身仍是展示面板（在 b ∈ [−3, +3] h 上扫一遍），
+  配合 UI 的"偏倚敏感性"条把这份处方对未标定偏倚的依赖直接摆出来，不参与决策
 - `validation/indicators.stratify`：按分型分层报指标，避免总体中位数稀释早醒型的失败
 
 ## 两条实现线（别混）
 
 | 模块 | 用途 | 状态 |
 |---|---|---|
-| `decision/prc.py` | 正弦两叶工程占位 + S0–S9 状态机 | 服务既有仿真脚本，接口稳定 |
+| `decision/prc.py` | 正弦两叶工程占位 + S0–S9 状态机 | 遗留工程占位，已不服务任何脚本，保留为历史对照 |
 | `decision/prc_model.py` | 双高斯 + 剂量饱和，以 CBTmin 为原点 | 给光点反解用，见 ADR-0002 |
 
 `decision/planner.py` 只依赖后者。
 
 ## 数据
 
-真实数据（RESILIENT，73 人 ≥65 岁，设备侧派生量）**不入库**，只入库读取器与数据字典：
+原始数据不入库；伪名派生汇总按 outputs 纪律入库（见 [`outputs/README.md`](outputs/README.md)）。
+仓库只含读取器与数据字典：
 [`data/README.md`](data/README.md)、[`data/dictionary/`](data/dictionary/README.md)。
 
 ## 协作
@@ -112,7 +116,7 @@ e(n) = sqrt(b² + σ²/n)        n → ∞ 时 e → b
 
 ## 已知缺口
 
-1. PRC 参数（峰位、幅值、半饱和剂量）为设定值，无外部标定
+1. PRC 参数（峰位取 Khalsa 2003 原文值；幅值折减、半饱和剂量为设定值）无外部标定
 2. 行为锚与生理相位的偏倚未标定；温度锚的 Δ1/Δ2 待试点标定
 3. 温度链路只有合成数据验证，无真实皮温记录
 4. ICNIRP 限值的逐波长计算未实现

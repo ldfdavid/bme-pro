@@ -40,8 +40,9 @@ p90 阈值用严格大于：单个基线值时 p90 会退化成该值本身，`>
 `ui/sample_plan.json` 的 reason 内实际目标与 `target_shift` 已自检一致。
 
 A4 敏感性（`docs/30-validation/sensitivity.md`、`figures/fig6`）：27 组中 18 组
-偏差 > 20%，全部落在幅值 0.5 / 0.7 档；峰位 ±0.5 h 单独作用 ≤ 11.8%，
-σ 1→4 h 单独作用 ≤ 1.2%。最坏组合 −0.2216 h（少 55.9%）。
+偏差 > 20%，全部落在幅值 0.5 / 0.7 档；峰位 ±0.5 h 单独作用 0.8%–11.8%，
+σ 1→4 h 单独作用 ≤ 0.1%。最坏组合 −0.2217 h（少 55.9%）。
+（2026-12-10 修复重跑：峰位按 Khalsa 2003 原文改为 4.05 / 19.38 h 后更新。）
 改 `advance_scale` 必须成簇复核 `d50`、`max_executable_dose`、`maintenance_cap`。
 
 ## 3.6 执行层：在处方窗口内打折扣（A6 / Issue #39）
@@ -58,24 +59,31 @@ UI 文案见 `ui/index.html` 的「今日为什么没给光」表。
 ## 5.1 仿真与图（B5）
 
 `figures/fig1–fig3` 由 `scripts/run_simulation.py` 生成：24 h 剖面、相位跟踪、活动热图。
-`fig4` 是误差—缺失率曲线，`fig5` 是 90% 区间覆盖率，均由缺失注入 C1（随机块）
-与 C2（整夜缺失）在 10/20/35/50% 四档跑出（`outputs/sweep_c1c2*.csv`、
-`coverage_c1c2*.csv`）。B3 定稿结论：覆盖率下降 ≤ 10 个百分点，
-但这是合成数据结论，不构成真实人群验证证据。
+`fig4` 是误差—缺失率曲线，由 `scripts/sweep_missingness.py` 生成：C1 式成段缺失注入、
+缺失率 0–50%、步长 5%、20 种子取均值（`outputs/sweep_missingness.csv`）。
+`fig5` 是 90% 区间覆盖率，由 C1（随机块）与 C2（整夜缺失）在 10/20/35/50%
+四档跑出（`outputs/sweep_c1c2*.csv`、`coverage_c1c2*.csv`）。B3 定稿结论：
+覆盖率下降 ≤ 10 个百分点，但这是合成数据结论，不构成真实人群验证证据。
 
 ## 5.2 误差预算（B5 / A5）
 
-7×5 表见 `docs/30-validation/error-budget.md`，由 `scripts/run_error_budget.py` 直接算出。
+7×5 表见 `docs/30-validation/error-budget.md`，由 `scripts/run_error_budget.py` 直接算出
+（2026-12-10 修复重跑数值未变，已验证）。
 σ = 1.45 h（`config.anchor.sigma_behavioral`）、σ_peak = 2.0 h。
-b = 1.0 h 时 1 夜损失 32.1%、30 夜仍 12.5%；b ≥ 1.296 h 时 `nights_needed` 无解。
+b = 1.0 h 时 1 夜损失 32.1%、30 夜仍 12.5%（渐近 11.75%）；
+b ≥ 0.918 h 时 `nights_needed` 无解。
 结论：偏倚决定平台高度，多夜只压随机项；报告不给「需要 N 夜」的点估计。
 
 ## 5.3 真实数据三卡与分层（B4 / B5）
 
 三例 RESILIENT 受试者（数据不入库）：`02d20bbd` mixed → 安全冻结（σ_tau = 3.01 h），
-`031b4af5` delayed → 给光（实际目标 −0.25 h，0.383 kEDI·h），
-`0b918943` stable → 给光（实际目标 −0.25 h，0.382 kEDI·h）。
+`031b4af5` delayed → 给光（实际目标 −0.25 h，0.382 kEDI·h），
+`0b918943` stable → 给光（实际目标 −0.50 h，1.238 kEDI·h）。
 三例都没触发 `ambiguity_margin` 的主动弃权分支，A2 按「降级 / 安全冻结」验收。
+（2026-12-10 修复重跑：`bias_robust_width = 1.2` 与 degrade 只按 σ 触发后，
+`0b918943` 的 σ_tau = 1.01 h < 1.2 h，由 reduced 档回到 normal 档，剂量从
+0.382 kEDI·h（−0.25 h）变为 1.238 kEDI·h（−0.50 h）；`031b4af5` 剂量随峰位
+修正微调为 0.382 kEDI·h。）
 分层指标见 `outputs/real_stratify*.csv` 与 `docs/30-validation/README.md` B4 节。
 队列为英国多病共存老人、无 AD 临床诊断，不能外推到居家 AD 患者。
 

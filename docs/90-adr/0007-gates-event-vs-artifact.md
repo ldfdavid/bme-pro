@@ -1,6 +1,9 @@
 # ADR-0007 两道门：事件与伪迹分离
 
-- 状态：提案（两道门仍未接线；引用的 #35/#38 产物已随集成分支合入，验证③于 2026-12-10 复核，见文末「合入状态」）
+- 状态：提案（部分实施：`validity_gate` 已于 2026-12-10 接入 `validation/realdata`
+  逐夜清洗；`normality_gate` 仍待多通道数据接入；`PRCStateMachine` 明确为遗留占位、
+  不服务生产；引用的 #35/#38 产物已随集成分支合入，验证③于 2026-12-10 复核，
+  见文末「合入状态」）
 - 日期：2026-12-04
 - 影响层：sensing、decision、feedback
 
@@ -27,8 +30,13 @@
 
 ### 现状（2026-12-04 核查）
 
-1. `decision/gates.py` 已实现两道门（`validity_gate` 在 :40、`normality_gate` 在 :76），但**写完从未被调用**——全仓库除定义外零命中。
-2. 真实数据管线 `scripts/plan_real.py` 绕过两道门：WASO / 觉醒次数直接从 `Sleep_state` 现算。`missing_rate` 曾硬编码为 `0.0`；2026-12-10 已改为按观测日历跨度计算并传入 `degrade()`（`_missing_rate`），三张卡片已重跑。两道门本身仍未接线。
+1. `decision/gates.py` 已实现两道门（`validity_gate`、`normality_gate`）。
+   2026-12-10 起 `validity_gate` 已接入 `validation/realdata` 的逐夜清洗
+   （每夜数据先过有效性门、按封闭原因码删除伪迹段，再进统计）；
+   `normality_gate` 仍无调用点（其判据依赖多通道一致与照护者记录，待数据齐备后接线）。
+2. 真实数据管线 `scripts/plan_real.py` 中 WASO / 觉醒次数直接从 `Sleep_state` 现算。
+   `missing_rate` 曾硬编码为 `0.0`；2026-12-10 已改为按观测日历跨度计算并传入
+   `degrade()`（`_missing_rate`），三张卡片已重跑。
 3. 文档与代码位置不一致：`docs/40-safety/README.md` 把两道门列在「感知层 sensing」小节，代码却在 `decision/`。
 4. `artifact_rate` 是 `validity_gate` 的必填参数，但仓库里没有任何函数计算它。
 
@@ -213,7 +221,7 @@ PR3 写「降权」，两者不是一回事——拉黑是硬禁止，降权是�
 | **拆 `gates.py` 是破坏性改动** | `validity_gate` 迁往 `sensing/` 后，现有 import 路径全变；需要一次性改完，不能两处并存 |
 | **接线会改变现有输出** | 已重跑并更新说明（2026-12-10）：三卡降级结论见 `outputs/real_cards/README.md`；`0b918943` 因 tendency 口径修正由不给光变给光 |
 | **瞬时型事件需要实时链路** | 现有链路是「离线算卡片」；跌倒要的是当秒告警，需要夜间实时通道。当前 `execution.night_gate` 只决定照明，没有事件推送能力 |
-| **本 ADR 生效 ≠ 行为改变** | 在实施 PR 全部合入前，两道门仍不会被任何管线调用；`missing_rate` 已接实测值，但两道门本身未接线；报告不得据此声称「已实现数据质量门控」 |
+| **本 ADR 生效 ≠ 行为改变** | `validity_gate` 已接 `validation/realdata` 逐夜清洗，但 `normality_gate` 仍未接线；报告只能说「有效性门已用于真实数据清洗」，不得声称「已实现完整数据质量门控」 |
 
 最后两条必须写进任何对外材料：**决定已做出，代码尚未跟上。**
 
@@ -247,7 +255,8 @@ grep -r "missing_rate=0.0" scripts/                    → 零命中
 ```
 
 2026-12-10 复核：第二条已通过（`plan_real.py` 改为 `_missing_rate(df)`）；
-第一条仍为空——两道门只有定义、无调用点，所以本 ADR 保持「提案」状态。
+第一条部分通过——`validity_gate` 已接入 `validation/realdata` 逐夜清洗，
+`normality_gate` 仍零调用（待多通道数据），所以本 ADR 保持「提案」状态。
 
 **④ 真实数据干跑（未做）**
 
@@ -290,6 +299,9 @@ verdict  = "真实事件（计入事件档案，不进入基线统计）"
 - 状态型判据里的 `recurring or caregiver_note` 与前面是 `and` 关系，单次跌倒（不复现、无照护者在场）原本只会被标记、进不了事件档案。这条缺口已由 **D9** 处理：瞬时型事件走独立快通道，不要求复现、不要求多通道，但必须当场告警。
 - 灰区的降权系数、事件衰减的时间常数（7 天 / 30 天）目前是设定值，尚无数据标定；实施时应进 `config.GateParams` 并标 SET，同时进入敏感性分析清单。
 - 本 ADR 不涉及 `prc.py` 的 S7 与 `clinical_interlock` 的语义冲突（`prc.py` 的 S7 只提示不停光，`state_machine` 的 S7 停光）。那是另一条独立缺陷，另行处理。
+- `decision/prc.py` 的 `PRCStateMachine`（S0–S9）明确为**遗留工程占位**：已不服务
+  任何脚本，保留为历史对照；生产状态机是 `decision/state_machine.py`（S0–S7）。
+  两套状态机的分工见 `docs/20-layers/decision/README.md`。
 
 
 ## 合入状态（2026-12-10 复核，随全量集成分支）
@@ -298,8 +310,9 @@ verdict  = "真实事件（计入事件档案，不进入基线统计）"
 |---|---|---|
 | `scripts/plan_real.py` | #35 | 已合入；`missing_rate` 由实测值替代硬编码 `0.0`，三卡已重跑 |
 | `outputs/real_cards/` | #35 | 已合入；2026-12-10 重跑并更新 `README.md` |
-| `docs/param-provenance.md` | #38 | 已合入；42 个参数按六个 dataclass 分组重数 |
-| 两道门调用点 | 实施 PR1/PR2 | **未合入**：`grep` 仍为零命中 |
+| `docs/param-provenance.md` | #38 | 已合入；51 个参数按七个 dataclass 分组（2026-12-10 收编 2 个 anchor 参数与 7 个 EKF 参数后重数） |
+| 两道门调用点 | 实施 PR1/PR2 | 部分合入：`validity_gate` 已接 `validation/realdata` 逐夜清洗；`normality_gate` 仍零调用 |
 
 验证③复核结论：本 ADR 引用的三处产物现在都在集成分支上，不再是「只在未合入 PR 里」；
-但「两道门零调用」的现状没变，报告不得据此声称已实现数据质量门控。
+「有效性门已用于真实数据清洗、常态性门未接线」是现状，报告不得据此声称
+已实现完整数据质量门控。
