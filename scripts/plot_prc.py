@@ -24,7 +24,7 @@ PAD_L, PAD_R, PAD_T, PAD_B = 64, 24, 36, 56
 
 
 def build(cfg=None) -> str:
-    pts = prc.sample_curve(10, dead_zone=(6.7, 12.7), safety_zone=1.7)
+    pts = prc.sample_curve(10)
     shifts = [p.shift for p in pts]
     lo, hi = min(shifts) * 1.15, max(shifts) * 1.15
     span = hi - lo

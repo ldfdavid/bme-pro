@@ -24,8 +24,8 @@
   const sleepEndT = Number(P.context.sleep_end_t);
   const sleepPad = Number(PL.sleep_padding ?? 0.5);
 
-  /** 与 adlight.decision.planner.MAX_EXECUTABLE_DOSE 保持一致（该常量尚未进 config） */
-  const MAX_DOSE = 15;
+  /** 与 config.planner.max_executable_dose 保持一致（旧 payload 无此键时回退 1.5） */
+  const MAX_DOSE = Number(PL.max_executable_dose ?? 1.5);
 
   // ---------- 时间工具 ----------
   const toT = (clockH) => (((clockH - bedClock) % 24) + 24) % 24;

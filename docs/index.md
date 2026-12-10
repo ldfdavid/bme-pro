@@ -41,4 +41,5 @@ feedback →  records（事件 / 依从性 / 相移代理）
 ## 四、其他
 
 - [`dev-env.md`](dev-env.md) —— 运行环境与常见问题
+- [`param-provenance.md`](param-provenance.md) —— 全部参数的数据来源审计（答辩查数用）
 - [`00-report/`](00-report/README.md) —— 中期报告与终稿归档

@@ -159,10 +159,18 @@ def sample_curve(
     step_min: int = 15,
     p: PRCParams = DEFAULT_CONFIG.prc,
     discount: float | None = None,
-    dead_zone: tuple[float, float] = (6.7, 12.7),
-    safety_zone: float = 1.7,
+    dead_zone: tuple[float, float] | None = None,
+    safety_zone: float | None = None,
 ) -> list[CurvePoint]:
-    """按步长采样，供 UI 直接绘制（避免前端重复实现模型）。"""
+    """按步长采样，供 UI 直接绘制（避免前端重复实现模型）。
+
+    ``dead_zone`` / ``safety_zone`` 默认取 ``DEFAULT_CONFIG.planner`` 的值，
+    **不在函数签名里复写数值**——否则同一阈值会有第二个来源。
+    """
+    if dead_zone is None:
+        dead_zone = DEFAULT_CONFIG.planner.dead_zone
+    if safety_zone is None:
+        safety_zone = DEFAULT_CONFIG.planner.safety_zone
     step = step_min / 60.0
     n = int(round(HOURS_PER_DAY / step))
     out: list[CurvePoint] = []

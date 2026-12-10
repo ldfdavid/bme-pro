@@ -71,7 +71,7 @@ night_illuminance_cap = 10.0   # melanopic EDI，Brown 2022
 | 无治疗窗 τ ∈ (6.7, 12.7) | `decision/planner.py:179` | 候选剔除 |
 | 后移段距就寝 ≥ 3 h | `decision/planner.py:184` | 候选剔除 |
 | 与睡眠段重叠（含 0.5 h 间隔） | `decision/planner.py`（`_overlaps_sleep`） | 候选剔除 |
-| 单次剂量 ≤ 15 kEDI·h | `decision/planner.py:246` | 超限即剔除，不截断预测值 |
+| 单次剂量 ≤ 1.5 kEDI·h | `config.planner.max_executable_dose` | 超上限按上限截断（不是剔除，见 planner 模块 docstring） |
 | 弃权：最优候选比“不给光”好不过 0.05 h | `decision/planner.py:258` | 输出“今日不给光” |
 | 维持模式：σ_tau > 1.0 h → 单日上限压到 0.25 h | `decision/planner.py:231` | 只做维持，不做纠正 |
 | 降级：σ_tau ≥ 3.0 h 或缺失 > 50% → 安全模式 | `decision/gates.py:172` | 冻结处方、保留监测 |
@@ -107,7 +107,7 @@ night_illuminance_cap = 10.0   # melanopic EDI，Brown 2022
 | 参数唯一来源 `config.py`，禁止在层内写死阈值 | ✅ 已遵守 |
 | 每个参数标注 LIT / SET / CONS | ✅ 已遵守 |
 | 新增设定值必须能被敏感性分析扫到 | ⚠️ `bias_upper_by_phenotype` 尚未纳入扫描 |
-| 安全参数只定义一次 | ❌ **`max_shift_per_day` 在 `config.py` 第 129 与 154 行各定义一次**，需合并 |
+| 安全参数只定义一次 | ✅ **已修**：删掉 `SafetyParams.max_shift_per_day`，唯一来源为 `PlannerParams.max_shift_per_day`（2026-12-03，见 `param-provenance.md` F2） |
 
 ### 一句话
 

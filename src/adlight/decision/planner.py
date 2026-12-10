@@ -18,7 +18,7 @@
 1. 由分型给出目标相移 Δφ_target，并按单日上限截断
 2. 以 15 min 步长枚举脉冲中点、以 30–90 min 枚举时长
 3. 硬过滤：睡眠重叠 / CBTmin 邻域 / 无治疗窗 / 后移段距就寝
-4. 每个候选反解剂量；反解失败或超可执行上限即剔除（不截断预测值）
+4. 每个候选反解剂量；反解失败或超可执行上限时一律截断到上限
 5. 按 cost 排序，与「不给光」比较；好不过就不给光
 6. 偏倚稳健性：σ_tau 超过阈值时降为维持模式（单日上限压到 0.25 h）
 """
@@ -28,11 +28,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import Any, Iterable
 
-from ..config import DEFAULT_CONFIG, AppConfig
+from ..config import DEFAULT_CONFIG, AppConfig, target_cbtmin_clock
 from . import prc_model as prc
-
-MAX_EXECUTABLE_DOSE = 15.0
-"""单次脉冲可执行剂量上限，kEDI·h（SET；60 min、15 kEDI 照度的量级）。"""
 
 
 # --------------------------------------------------------------------------- #
@@ -122,6 +119,61 @@ class Plan:
 # --------------------------------------------------------------------------- #
 # 目标相移
 # --------------------------------------------------------------------------- #
+def _circular_median(hours: Iterable[float], period: float = 24.0) -> float:
+    """圆周中位数：先以第一样本为参考展开，取中位数，再折回一个周期。"""
+    vals = list(hours)
+    if not vals:
+        raise ValueError("empty")
+    ref = vals[0]
+    unwrapped = sorted(ref + ((v - ref + period / 2.0) % period) - period / 2.0 for v in vals)
+    mid = len(unwrapped) // 2
+    if len(unwrapped) % 2:
+        return unwrapped[mid] % period
+    return ((unwrapped[mid - 1] + unwrapped[mid]) / 2.0) % period
+
+
+def classify_tendency(
+    cbtmin_clocks: Iterable[float],
+    cfg: AppConfig = DEFAULT_CONFIG,
+) -> str:
+    """按既往 CBTmin 钟点判固有倾向：``early`` / ``typical`` / ``late``。
+
+    用**圆周中位数**而不是均值：跨午夜的样本（23:50 与 00:10）不会被拉偏。
+    只有与常态基线差超过 ``target.tendency_tolerance``（默认 0.5 h）才改档，
+    否则一律按常态——避免把测量噪声当成生理倾向。
+
+    注意输入应当是**干预前/长期**的相位样本。拿当前这一次估计去判倾向，
+    等于让基线跟着患者跑，会把真正需要纠正的偏移吃掉一部分。
+    """
+    vals = list(cbtmin_clocks)
+    if not vals:
+        return "typical"
+    med = _circular_median(vals)
+    delta = (med - cfg.target.cbtmin_clock_typical + 12.0) % 24.0 - 12.0
+    if delta > cfg.target.tendency_tolerance:
+        return "late"
+    if delta < -cfg.target.tendency_tolerance:
+        return "early"
+    return "typical"
+
+
+def phase_offset(
+    estimated_clock: float,
+    tendency: str = "typical",
+    cfg: AppConfig = DEFAULT_CONFIG,
+) -> float:
+    """相位差 = 估计 CBTmin 钟点 − 目标基线钟点（h，正为延迟）。
+
+    目标基线来自 ``config.TargetParams``：老年常态 03:30，自然偏早 02:45，
+    自然偏晚 04:15。结果取 (-12, +12]，跨午夜也不产生歧义。
+
+    这是「患者比基线晚多少」，所以 ``target_shift`` 要对它取反，得到
+    「应该往哪个方向、移动多少」（正 = 延迟，负 = 前移）。
+    """
+    baseline = target_cbtmin_clock(tendency, cfg)
+    return (estimated_clock - baseline + 12.0) % 24.0 - 12.0
+
+
 def target_shift(night: NightContext, cfg: AppConfig = DEFAULT_CONFIG) -> tuple[float, str]:
     """由分型与偏移量给出目标相移（h，正为延迟）。
 
@@ -217,7 +269,8 @@ def build_plan(
         return Plan(date=date, give_light=False, reason="S7 临床联锁生效：停光并转人工随访",
                     state="S7", mode="frozen")
     if night.degradation == "safe":
-        return Plan(date=date, give_light=False, reason="安全模式：缺失率 > 50%，冻结处方、保留监测",
+        return Plan(date=date, give_light=False,
+                    reason=f"安全模式：σ_tau = {night.tau_sigma:.2f} h（或缺失率 > 50%），冻结处方、保留监测",
                     state="S6", mode="frozen")
 
     target, why = target_shift(night, cfg)
@@ -243,8 +296,8 @@ def build_plan(
         s_max = prc.max_shift(c.tau, cfg.prc)
         want = target if (s_max > 0) == (target > 0) else 0.0
         dose = prc.inverse_dose(c.tau, want, cfg.prc) if want != 0 else 0.0
-        if dose is None or dose > MAX_EXECUTABLE_DOSE:
-            dose = MAX_EXECUTABLE_DOSE
+        if dose is None or dose > p.max_executable_dose:
+            dose = p.max_executable_dose
         shift = prc.phase_shift(c.tau, dose, cfg.prc)
         penalty = p.mu * max(0.0, p.delay_to_bedtime - c.l_sleep)
         cost = abs(shift - target) + p.lam * dose + penalty
@@ -267,7 +320,7 @@ def build_plan(
     return Plan(
         date=date,
         give_light=True,
-        reason=f"{why}；候选按代价排序取最优",
+        reason=f"{why}；候选按代价排序取最优（实际目标 {target:+.2f} h，{mode} 模式）",
         midpoint=best.midpoint,
         start=best.start,
         end=best.end,
@@ -315,7 +368,7 @@ def _constraint_report(best: Candidate, night: NightContext, cfg: AppConfig) -> 
         f"|Δφ̂| = {abs(best.shift):.2f} h ≤ 单日上限 {p.max_shift_per_day:.2f} h",
         f"脉冲结束距就寝 {best.l_sleep:.1f} h ≥ {p.delay_to_bedtime:.1f} h",
         f"锚点不确定度 σ_tau = {night.tau_sigma:.2f} h",
-        f"剂量 {best.dose:.2f} kEDI·h ≤ 可执行上限 {MAX_EXECUTABLE_DOSE:.0f} kEDI·h",
+        f"剂量 {best.dose:.2f} kEDI·h ≤ 可执行上限 {p.max_executable_dose:.1f} kEDI·h",
     ]
 
 
