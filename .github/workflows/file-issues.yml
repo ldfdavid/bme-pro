@@ -36,7 +36,7 @@ jobs:
               except urllib.error.HTTPError as e:
                   msg = "HTTP %s %s: %s" % (e.code, path, e.read().decode("utf-8", "replace")[:800])
                   print(msg, flush=True)
-        print("::error::" + msg.replace("\n", " ")[:600], flush=True)
+                  print("::error::" + msg.replace("\n", " ")[:600], flush=True)
                   with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
                       f.write("```\n" + msg + "\n```\n")
                   raise
