@@ -16,7 +16,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, urllib.request, urllib.error
 
           TOKEN, REPO = os.environ["GH_TOKEN"], os.environ["REPO"]
 
@@ -27,11 +27,22 @@ jobs:
                   headers={"Authorization": "Bearer " + TOKEN,
                            "Accept": "application/vnd.github+json",
                            "X-GitHub-Api-Version": "2022-11-28",
+                           "User-Agent": "bme-pro-issue-filer",
                            "Content-Type": "application/json"},
                   method=method)
-              with urllib.request.urlopen(req, timeout=30) as r:
-                  return json.load(r)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      out = json.load(r)
+              except urllib.error.HTTPError as e:
+                  msg = "HTTP %s %s: %s" % (e.code, path, e.read().decode("utf-8", "replace")[:800])
+                  print(msg, flush=True)
+                  with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                      f.write("```\n" + msg + "\n```\n")
+                  raise
+              print(method, path, "OK", flush=True)
+              return out
 
+          print("token_len", len(TOKEN), "repo", REPO, flush=True)
           existing = {i["title"] for i in api(
               "/repos/" + REPO + "/issues?state=all&per_page=100")}
 
