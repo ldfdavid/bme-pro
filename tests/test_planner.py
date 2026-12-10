@@ -78,12 +78,30 @@ class TestConstraints(unittest.TestCase):
         d = min(abs(p.tau), 24 - abs(p.tau))
         self.assertGreaterEqual(d, 1.7)
         self.assertFalse(6.7 <= p.tau <= 12.7)
+        # 峰位修订导致：前移峰 3.7 → 4.05 后，demo 最优候选从 τ=3.75 变为
+        # τ=4.0（给光中点 07:30 档位不变，仍落在前移窗内）
+        self.assertAlmostEqual(p.tau, 4.0, places=6)
 
     def test_maintenance_cap_when_uncertain(self):
         p = build_plan(night(tau_sigma=2.0))
         self.assertEqual(p.mode, "maintenance")
         if p.give_light:
             self.assertLessEqual(abs(p.predicted_shift), 0.25 + 1e-9)
+
+    def test_corrective_reachable_for_stable_low_sigma(self):
+        # 纠正档可达性（bias_robust_width=1.2 契约）：stable 型 b̂=1.0，
+        # σ_tau=1.1 ≤ 1.2 → normal 档、cap 0.5，且偏倚弃权不触发
+        p = build_plan(night(phenotype="stable", tau_sigma=1.1))
+        self.assertTrue(p.give_light)
+        self.assertEqual(p.mode, "normal")
+        self.assertAlmostEqual(p.predicted_shift, -0.5, places=6)
+
+    def test_stable_high_sigma_stays_maintenance(self):
+        # σ_tau=1.3 > 1.2 → maintenance 档、cap 0.25
+        p = build_plan(night(phenotype="stable", tau_sigma=1.3))
+        self.assertTrue(p.give_light)
+        self.assertEqual(p.mode, "maintenance")
+        self.assertAlmostEqual(p.predicted_shift, -0.25, places=6)
 
     def test_dose_within_executable_limit(self):
         p = build_plan(night())
@@ -151,6 +169,31 @@ class TestBiasSensitivity(unittest.TestCase):
         self.assertTrue(any(r["give_light"] for r in rows))
         # 极端偏倚下允许出现"不给光"（安全兜底），但不能全都不给
         self.assertTrue(any(not r["give_light"] for r in rows))
+
+
+class TestBiasAbstention(unittest.TestCase):
+    """P1-3：偏倚弃权——处方在可行偏倚区间内不稳定即弃权。
+
+    判据用「真实 τ = 处方 τ + b」扫描，而不是 bias_sensitivity 的按偏倚
+    重解：重解回答「知道偏倚会怎么开」，弃权回答「这张处方在未知偏倚下
+    安不安全」。
+    """
+
+    def test_abstains_when_bias_reaches_dead_zone(self):
+        # cbtmin=2.6 时更早的前移候选全部与睡眠重叠，唯一可行候选是
+        # τ≈6.65（贴着无治疗窗下沿 6.7）；delayed 型 b̂=1.5，扫到
+        # b=+0.25 时真实 τ=6.90 落入无治疗窗 → 弃权
+        p = build_plan(night(cbtmin=2.6), date="2026-11-28")
+        self.assertFalse(p.give_light)
+        self.assertIn("偏倚敏感性", p.reason)
+        self.assertEqual(p.state, "S3")
+
+    def test_stable_typical_night_does_not_abstain(self):
+        # 峰位修订导致最优候选 τ=4.0；stable 型 b̂=1.0，扫描区间
+        # [3.0, 5.0] 全部在前移窗内且不落入任何弃权边界 → 不弃权
+        p = build_plan(night(phenotype="stable"), date="2026-11-28")
+        self.assertTrue(p.give_light)
+        self.assertAlmostEqual(p.tau, 4.0, places=6)
 
 
 if __name__ == "__main__":

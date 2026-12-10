@@ -1,12 +1,23 @@
-"""PRC 决策状态机：由相位估计输出光疗处方或安全降级。
+"""遗留工程占位：正弦两叶 PRC + S0–S9 状态机（历史对照，不服务当前任何脚本）。
+
+当前决策状态机是 :mod:`adlight.decision.state_machine`（S0–S7，临床安全语义），
+处方反解用 :mod:`adlight.decision.prc_model`（双高斯 PRC，以 CBTmin 为原点）。
+本模块保留仅为历史对照，接口不再演进（2026-12-10 如实化）。
 
 状态集合（报告 3.4 节）
 ----------------------
-运行阶段：S0 自检 → S1 监测 → S2 基线建立 → S3 闭环运行
-运行期守护态：S4 夜间守护、S5 用药暂停、S6 安全模式、S7 心血管提示、S8 眼科保护
-参数层：S9 季节重标定（不参与实时判定）
+本模块实际只实现 **S1 / S2 / S3 / S6 / S7 / S8**：
 
-守护态优先级：S6 > S8 > S5 > S4 > S7 > S3；高优先级退出后回落次高。
+    S1 监测（无有效相位）
+    S2 基线建立中
+    S3 闭环运行 / 维持
+    S6 安全模式（连续无有效数据）
+    S7 临床联锁（停光并转人工随访，2026-12-10 与 state_machine.py /
+       planner.py 统一语义；旧语义「只提示不停光」作废）
+    S8 眼科保护（暂停给光）
+
+S0 自检、S4 夜间守护、S5 用药暂停、S9 季节重标定仅有描述，无代码路径。
+守护态优先级：S6 > S8 > S7 > S3；高优先级退出后回落次高。
 
 方向约定
 --------
@@ -15,8 +26,9 @@ Tmin 之前较远的光（傍晚）产生相位延迟**，即
 
     shift(Δt) = gain · sin(2π·Δt/24),   Δt = 给光起点 − Tmin
 
-报告 2.3 节对方向的表述较简略，代码以本约定为准，并在 docs/03-algorithm.md
-中显式说明；真实 PRC 应为实测双叶曲线，此处为工程占位模型。
+报告 2.3 节对方向的表述较简略，代码以本约定为准；PRC 与次日方案的文档入口
+见 docs/index.md，细节见 docs/20-layers/decision/README.md。真实 PRC 应为
+实测双叶曲线（当前用 prc_model.py），此处为工程占位模型。
 """
 
 from __future__ import annotations
@@ -26,6 +38,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..config import DEFAULT_CONFIG
 from ..sensing.quality import QualityReport
 
 TWO_PI = 2.0 * np.pi
@@ -36,10 +49,10 @@ MAX_DAILY_SHIFT_MIN = 30
 MAX_LUX = 10_000
 #: 单次照射时长上限（分钟）
 MAX_DURATION_MIN = 120
-#: 夜间辅助照明照度上限（lx）
-NIGHT_LUX_CAP = 5
-#: 连续无有效数据天数阈值
-MAX_MISSING_DAYS = 3
+# 连续无有效数据天数阈值：唯一来源 config.safety.no_data_stop_days；
+# 夜间辅助照明照度上限：唯一来源 config.safety.night_illuminance_cap。
+# 本模块不再自建同名常量（2026-12-10 删除 MAX_MISSING_DAYS / NIGHT_LUX_CAP，
+# 避免与 config 两个真相源）。
 
 
 @dataclass(frozen=True)
@@ -178,7 +191,7 @@ class PRCStateMachine:
 
         if phase_hour is None or not np.isfinite(phase_hour):
             self._missing_streak += 1
-            if self._missing_streak >= MAX_MISSING_DAYS:
+            if self._missing_streak >= DEFAULT_CONFIG.safety.no_data_stop_days:
                 return self._record(
                     Decision(
                         state="S6",
@@ -237,11 +250,13 @@ class PRCStateMachine:
             state = "S8"
             warnings.append("眼科保护：暂停给光，转人工评估")
         if hr_alert:
-            warnings.append("心率异常：提示复核（不自动停光）")
+            # S7 临床联锁：停光并转人工随访（2026-12-10 统一 prc.py /
+            # state_machine.py / planner.py 三处语义；旧「只提示不停光」作废）
+            warnings.append("心血管提示触发临床联锁：停光并转人工随访")
             if state == "S3":
                 state = "S7"
 
-        if state in {"S8"}:
+        if state in {"S7", "S8"}:
             return self._record(
                 Decision(
                     state=state,
@@ -249,7 +264,11 @@ class PRCStateMachine:
                     prescription=None,
                     quality_grade=quality.grade,
                     phase_error_min=err_min,
-                    reason="眼科保护条件触发，暂停给光",
+                    reason=(
+                        "临床联锁：停光并转人工随访"
+                        if state == "S7"
+                        else "眼科保护条件触发，暂停给光"
+                    ),
                     warnings=tuple(warnings),
                 )
             )

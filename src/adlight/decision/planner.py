@@ -20,7 +20,11 @@
 3. 硬过滤：睡眠重叠 / CBTmin 邻域 / 无治疗窗 / 后移段距就寝
 4. 每个候选反解剂量；反解失败或超可执行上限时一律截断到上限
 5. 按 cost 排序，与「不给光」比较；好不过就不给光
-6. 偏倚稳健性：σ_tau 超过阈值时降为维持模式（单日上限压到 0.25 h）
+6. 偏倚稳健性：σ_tau 超过 ``planner.bias_robust_width``（1.2 h）时降为维持
+   模式（单日上限压到 0.25 h）
+7. 偏倚弃权：最优候选按「真实 τ = 处方 τ + b」扫可行偏倚区间 [−b̂, +b̂]，
+   只要存在一个 b 使真实时点落入禁光区 / 无治疗窗 / 相移方向反转，即弃权
+   （与 ``bias_sensitivity`` 的重解式扫描不同，理由见 ``_bias_unstable``）
 """
 
 from __future__ import annotations
@@ -28,7 +32,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import Any, Iterable
 
-from ..config import DEFAULT_CONFIG, AppConfig, target_cbtmin_clock
+from ..circular import circular_distance, circular_median
+from ..config import DEFAULT_CONFIG, AppConfig, bias_upper, target_cbtmin_clock
 from . import prc_model as prc
 
 
@@ -121,17 +126,6 @@ class Plan:
 # --------------------------------------------------------------------------- #
 # 目标相移
 # --------------------------------------------------------------------------- #
-def _circular_median(hours: Iterable[float], period: float = 24.0) -> float:
-    """圆周中位数：先以第一样本为参考展开，取中位数，再折回一个周期。"""
-    vals = list(hours)
-    if not vals:
-        raise ValueError("empty")
-    ref = vals[0]
-    unwrapped = sorted(ref + ((v - ref + period / 2.0) % period) - period / 2.0 for v in vals)
-    mid = len(unwrapped) // 2
-    if len(unwrapped) % 2:
-        return unwrapped[mid] % period
-    return ((unwrapped[mid - 1] + unwrapped[mid]) / 2.0) % period
 
 
 def classify_tendency(
@@ -150,7 +144,7 @@ def classify_tendency(
     vals = list(cbtmin_clocks)
     if not vals:
         return "typical"
-    med = _circular_median(vals)
+    med = circular_median(vals)
     delta = (med - cfg.target.cbtmin_clock_typical + 12.0) % 24.0 - 12.0
     if delta > cfg.target.tendency_tolerance:
         return "late"
@@ -271,11 +265,13 @@ def build_plan(
         return Plan(date=date, give_light=False, reason="S7 临床联锁生效：停光并转人工随访",
                     state="S7", mode="frozen")
     if night.degradation == "safe":
-        triggers = []
+        # 触发只按 σ_tau（ADR-0004：缺失率不单独决定降级）；
+        # 缺失率只作记录，不冒充触发条件。
+        triggers: list[str] = []
         if night.tau_sigma >= 3.0:
             triggers.append(f"σ_tau = {night.tau_sigma:.2f} h")
         if night.missing_rate > 0.5:
-            triggers.append(f"缺失率 = {night.missing_rate:.0%}")
+            triggers.append(f"缺失率 {night.missing_rate:.0%}（仅记录）")
         why = "、".join(triggers) if triggers else "安全门触发"
         return Plan(date=date, give_light=False,
                     reason=f"安全模式：{why}，冻结处方、保留监测",
@@ -286,6 +282,9 @@ def build_plan(
         return Plan(date=date, give_light=False, reason=why, target_shift=0.0,
                     state="S3", mode="maintenance")
 
+    # 维持钳制：σ_tau 超过 bias_robust_width（1.2 h）即只做维持。
+    # 与 config.planner.bias_robust_width 一致；gates.degrade 的 factor
+    # 语义（= 实际 cap / max_shift_per_day）正是由这里落实的。
     cap = cfg.planner.max_shift_per_day
     mode = "normal"
     if night.tau_sigma > cfg.planner.bias_robust_width:
@@ -314,6 +313,25 @@ def build_plan(
     ranked.sort(key=lambda c: c.cost)
     best = ranked[0]
     zero_cost = abs(target)
+
+    # 偏倚弃权（P1-3，2026-12-10）：处方已定，未知偏倚 b 会把真实给药点从
+    # τ 挪到 τ + b；区间 [−b̂, +b̂] 内只要有一个 b 使真实时点落入禁光区 /
+    # 无治疗窗 / 方向反转，这张处方就不安全，直接弃权。
+    b_hat = bias_upper(night.phenotype, cfg)
+    if b_hat > 0 and _bias_unstable(best, target, b_hat, cfg):
+        return Plan(
+            date=date,
+            give_light=False,
+            reason=(
+                f"偏倚敏感性：处方在可行偏倚区间 [−{b_hat:.1f}, +{b_hat:.1f}] h "
+                "内不稳定，弃权"
+            ),
+            target_shift=target,
+            state="S3",
+            mode=mode,
+            alternatives=_top(ranked, 3, night),
+            rejected=rejected[:60],
+        )
 
     # 「今日不给光」是一等状态，不是异常分支
     if zero_cost - best.cost < p.ambiguity_margin:
@@ -345,6 +363,31 @@ def build_plan(
         alternatives=_top(ranked[1:], 3, night),
         rejected=rejected[:60],
     )
+
+
+def _bias_unstable(best: Candidate, target: float, b_hat: float, cfg: AppConfig) -> bool:
+    """处方在可行偏倚区间 [−b̂, +b̂] 内是否落入任一弃权边界。
+
+    b 的符号约定：b = 真实 τ − 处方 τ，即未知偏倚叠加在处方时点上；
+    扫描区间对称，符号约定不影响结论。步长 0.25 h，含两端。
+
+    为什么用「真实 τ = 处方 τ + b」而不是像 ``bias_sensitivity`` 那样按
+    ``cbtmin_override`` 重解：重解回答「如果知道偏倚会怎么开处方」，
+    这里回答「这张处方在未知偏倚下安不安全」。弃权判据要的是后者——
+    处方已经定了，未知偏倚只会平移真实给药点；平移后落入硬约束区，
+    说明这份处方依赖偏倚恰好为 0，不可发。
+    """
+    n_steps = int(round(2.0 * b_hat / 0.25))
+    for i in range(n_steps + 1):
+        b = -b_hat + i * 0.25
+        tau_true = (best.tau + b) % 24.0
+        if circular_distance(tau_true, 0.0) < cfg.planner.safety_zone:
+            return True
+        if cfg.planner.dead_zone[0] <= tau_true <= cfg.planner.dead_zone[1]:
+            return True
+        if (prc.max_shift(tau_true, cfg.prc) > 0) != (target > 0):
+            return True
+    return False
 
 
 def _top(cands: Iterable[Candidate], n: int, night: NightContext) -> list[dict[str, Any]]:

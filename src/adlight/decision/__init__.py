@@ -2,12 +2,14 @@
 
 对应中期汇报 3.3–3.6 节。两套 PRC 实现并存，用途不同：
 
-- :mod:`adlight.decision.prc`        工程占位模型（正弦两叶）+ S0–S9 状态机，
-                                     供既有仿真脚本使用，接口保持稳定
+- :mod:`adlight.decision.prc`        遗留工程占位模型（正弦两叶）+ S0–S9 状态机，
+                                     已不服务于任何当前脚本，保留仅为历史对照
+                                     （2026-12-10 审查后如实标注）
 - :mod:`adlight.decision.prc_model`  双高斯叠加 + 剂量饱和的 PRC（Khalsa/Zeitzer），
                                      以 CBTmin 为原点，供给光点反解使用
 
 给光点由 :mod:`adlight.decision.planner` 在 ``prc_model`` 上反解得到。
+当前决策状态机是 :mod:`adlight.decision.state_machine`（S0–S7）。
 """
 
 from .prc import (

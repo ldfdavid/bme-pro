@@ -43,7 +43,10 @@ def validity_gate(
     artifact_rate: float,
     impossible_value: bool = False,
 ) -> ValidityResult:
-    """有效性门：判断「可不可信」。只有它能删数据。"""
+    """有效性门：判断「可不可信」。只有它能删数据。
+
+    接线状态：已接入 validation/realdata 的逐夜清洗（2026-12-10）。
+    """
     if impossible_value:
         return ValidityResult(GateDecision.DELETE, "impossible", REASON_CODES["impossible"])
     if artifact_rate >= 0.5:
@@ -85,6 +88,9 @@ def normality_gate(
 
     真实事件的判据（汇报 3.3 节）：多通道一致 + 持续 ≥ 10 min + 跨天同钟点复现，
     或有照护者记录。伪迹通常只坏一个通道、秒级跳变、时间随机。
+
+    接线状态：待试点多通道数据接入后启用，当前无调用方（如实标注，
+    2026-12-10）。
     """
     flagged = abs(deviation_z) >= 2.0
     is_event = flagged and (
@@ -142,7 +148,9 @@ class Baseline:
     def should_reset(self, new_value: float, change_point_sig: float, sd: float) -> bool:
         """变点检验触发重置；重置前冻结（汇报 3.7 节）。
 
-        三条同时成立才改写基线：变点显著、偏离 ≥ 2 SD、无激越/跌倒/新增用药。
+        本函数只判两条：变点显著（sig ≥ 3.0）且新值偏离当前基线 ≥ 2 SD。
+        「无激越/跌倒/新增用药」属调用方在改写基线前应做的临床排除，
+        不在本函数判据内（2026-12-10 与实现对齐，删除旧「三条同时成立」表述）。
         """
         return change_point_sig >= 3.0 and abs(new_value - (self.point() or new_value)) >= 2 * sd
 
@@ -166,7 +174,11 @@ class Degradation:
     level: str
     note: str
     factor: float
-    """对处方幅度的折减系数。"""
+    """对处方单日上限的折减系数：= 实际 cap / max_shift_per_day。
+
+    由 planner 的 bias_robust_width 机制落实（σ_tau > 1.2 h 时把
+    max_shift_per_day 压到 maintenance_cap = 0.25 h，即 factor 0.5）。
+    """
 
 
 def degrade(
@@ -181,19 +193,31 @@ def degrade(
 
     这是本版相对中期汇报 3.6 节的改动（见 ADR-0004）：缺失率与相位可信度
     没有函数关系——50% 缺失但节律干净的患者，可能比 10% 缺失但相位角异常的
-    患者更可信。因此触发量改为
+    患者更可信。因此触发只按
 
         σ_tau = sqrt(b̂² + (σ_rand / sqrt(n))²)
 
-    缺失率仍参与有效性门的删除判断，但不再单独决定降级。
+    缺失率仍参与有效性门的删除判断，但不再单独决定降级；``missing_rate``
+    参数保留（调用方仍传），只进 note 文案。
+
+    阈值（2026-12-10 审查修订，与 planner.bias_robust_width = 1.2 对齐）：
+
+    | σ_tau | 降级 |
+    |---|---|
+    | ≥ 3.0 h | safe（factor 0.0，冻结处方、保留监测）|
+    | 1.2–3.0 h | reduced（factor 0.5，维持档：上限压到 0.25 h）|
+    | < 1.2 h | normal（factor 1.0）|
+
+    说明：normal 档此前对所有分型不可达（旧阈值 1.0 与 σ_tau ≥ b̂ ≥ 1.0
+    互锁），本次修复后 stable 型多夜（σ_rand/√n → 0，σ_tau → b̂ = 1.0）
+    可触达；旧「1.0–1.5 h 降权 ×0.7」档并入维持档。
     """
     sigma_random_eff = sigma_random / max(nights, 1) ** 0.5
     sigma = (bias_upper**2 + sigma_random_eff**2) ** 0.5
 
-    if missing_rate > 0.5 or sigma >= 3.0:
-        return Degradation("safe", f"σ_tau = {sigma:.2f} h，进入安全模式：冻结处方", 0.0)
-    if sigma >= 1.5:
-        return Degradation("reduced", f"σ_tau = {sigma:.2f} h，降权运行，上限压到 0.25 h", 0.5)
-    if sigma >= 1.0:
-        return Degradation("reduced", f"σ_tau = {sigma:.2f} h，降权运行", 0.7)
-    return Degradation("normal", f"σ_tau = {sigma:.2f} h，正常运行", 1.0)
+    note_extra = f"，缺失率 {missing_rate:.0%}（仅记录，不触发降级）"
+    if sigma >= 3.0:
+        return Degradation("safe", f"σ_tau = {sigma:.2f} h，进入安全模式：冻结处方{note_extra}", 0.0)
+    if sigma >= 1.2:
+        return Degradation("reduced", f"σ_tau = {sigma:.2f} h，维持档：上限压到 0.25 h{note_extra}", 0.5)
+    return Degradation("normal", f"σ_tau = {sigma:.2f} h，正常运行{note_extra}", 1.0)
