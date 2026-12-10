@@ -75,8 +75,8 @@
 
 | 周 | 任务 | 交付物 | 验收标准 | 状态 |
 |---|---|---|---|---|
-| W1 | **D1** 十页文献 §2 光疗证据强度（含 Cochrane 与元分析为何不矛盾） | 一节 markdown | 效应量带样本量与参数 | ⬜ |
-| W1 | **D2** §3 为什么剂量不可比（机制压缩到 3 段 + melanopic EDI） | 一节 markdown | 不与报告 1.2 节重复 | ⬜ |
+| W1 | **D1** 十页文献 §2 光疗证据强度（含 Cochrane 与元分析为何不矛盾） | 一节 markdown（`10-literature/deliverable/w1-s2-evidence-strength-2026-12-05-v1.md`） | 效应量带样本量与参数 | ✅ |
+| W1 | **D2** §3 为什么剂量不可比（机制压缩到 3 段 + melanopic EDI） | 一节 markdown（`10-literature/deliverable/w1-s3-pathway-dosimetry-2026-12-05-v1.md`） | 不与报告 1.2 节重复 | ✅ |
 | W2 | **D3** §4 为什么瓶颈是时点（PRC 共识 + 参数缺口） | 一节 markdown | 引用 ≥5 篇 | ⬜ |
 | W2 | **D4** §5 相位估计（行为锚上限、偏倚不可测、温度通道） | 一节 markdown | 与 `docs/30-validation/` 口径一致 | ⬜ |
 | W2 | **D5** 建 `refs.bib`（`matrix.md` 里 16 条） | `docs/10-literature/refs.bib` | key 与 matrix 一致 | ⬜ |
