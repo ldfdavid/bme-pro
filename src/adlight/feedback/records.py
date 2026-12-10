@@ -35,17 +35,54 @@ class Event:
 
 @dataclass
 class Adherence:
+    """在灯依从性记录。
+
+    **ratio 封顶是合规率语义，过曝查原始量。** 具体地：
+
+    - ``ratio`` 封顶 1.0：点亮超过处方时长时比率不再上升——「超时点亮」与
+      「满额点亮」在合规意义上同为 100%，这是合规率，不是暴露量；
+    - 过曝必须查未封顶的原始量：``raw_ratio``（lit/prescribed，可 > 1）与
+      ``overage_min``（超出处方的点亮分钟数，> 0 即过曝）；
+    - 无眼位照度实测，本类算不出 kEDI·h 总剂量，原始暴露量只能到「时长」
+      粒度；照度级暴露需眼位照度计接入后另算。
+    """
+
     prescribed_min: int
     lit_min: int
 
     @property
     def ratio(self) -> float:
+        """合规率（0–1）：点亮时长 / 处方时长，封顶 1.0。
+
+        除零保护：处方为 0 时返回 0.0。
+        """
         if self.prescribed_min <= 0:
             return 0.0
         return min(1.0, self.lit_min / self.prescribed_min)
 
     @property
+    def raw_ratio(self) -> float:
+        """未封顶的原始时长比（可 > 1）；过曝量之一。
+
+        除零保护：处方为 0 时返回 0.0。
+        """
+        if self.prescribed_min <= 0:
+            return 0.0
+        return self.lit_min / self.prescribed_min
+
+    @property
+    def overage_min(self) -> int:
+        """超出处方的点亮分钟数；≤ 0 表示未过曝。"""
+        return self.lit_min - self.prescribed_min
+
+    @property
     def note(self) -> str:
+        if self.overage_min > 0:
+            return (
+                f"点亮超过处方 {self.overage_min} min（raw_ratio={self.raw_ratio:.2f}），"
+                "过曝须查原始量，不可用封顶 ratio 掩盖；"
+                "只回答灯亮没亮，不回答光到没到眼；不可反推实测剂量"
+            )
         return "只回答灯亮没亮，不回答光到没到眼；不可反推实测剂量"
 
 

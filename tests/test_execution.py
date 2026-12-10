@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from adlight.config import DEFAULT_CONFIG  # noqa: E402
 from adlight.decision.planner import Plan  # noqa: E402
+from adlight.execution import light  # noqa: E402
 from adlight.execution.light import (  # noqa: E402
     STATUS_REASON_CODES, DayBudget, DayContext, ExecutionResult, LiveState,
     NightInput, PrescriptionWindow, night_gate, night_segments, same_lobe,
@@ -188,9 +189,64 @@ class TestFallback(unittest.TestCase):
         self.assertEqual(r.segments[0].start_clock, "07:00")
         self.assertEqual(r.segments[0].illuminance_kedi, w.illuminance_kedi)
 
+    def test_planned_mode_over_budget_is_refused(self):
+        """R2 是模块级硬规矩：planned 回退路径也不得豁免预算检查。"""
+        p, w = make_plan(), make_window(make_plan())
+        b = DayBudget(prescribed_kedi_h=p.dose)
+        b.used_kedi_h = p.dose * 1.2  # 已用满封顶
+        r = to_segments(p, good_day(), good_state(), b, w, mode="planned")
+        self.assertEqual(r.status, "refused")
+        self.assertEqual(r.reason_code, "BUDGET_EXCEEDED")
+        self.assertEqual(r.segments, ())
+        self.assertEqual(r.budget.used_kedi_h, b.used_kedi_h)  # 未记账
+
+    def test_budget_exceeded_registered_in_status_codes(self):
+        self.assertIn("BUDGET_EXCEEDED", STATUS_REASON_CODES["refused"])
+
     def test_window_from_plan_rejects_no_light(self):
         with self.assertRaises(ValueError):
             window_from_plan(make_plan(give=False), "07:00")
+
+
+class TestSegmentCooling(unittest.TestCase):
+    def test_last_segment_ends_at_window_end(self):
+        """段间冷却从段长扣除：末段结束 = 起点 + 处方时长，窗口不被延出。"""
+        for dur in (30, 45, 60, 90):
+            p = make_plan(duration=dur)
+            w = make_window(p)
+            r = to_segments(p, good_day(), good_state(), DayBudget(10.0), w)
+            last = r.segments[-1]
+            self.assertEqual(
+                last.end_clock,
+                light._clock_add(w.start_clock, w.duration_min),
+                f"duration={dur} 时末段结束应恰好落在窗口终点",
+            )
+
+    def test_total_dose_within_prescription(self):
+        """总剂量随段长略减（冷却被扣除），≤ 处方剂量，方向安全。"""
+        for dur in (30, 45, 60, 90):
+            p = make_plan(duration=dur)
+            w = make_window(p)
+            r = to_segments(p, good_day(), good_state(), DayBudget(p.dose), w)
+            self.assertLessEqual(r.budget.used_kedi_h, p.dose + 1e-9)
+            self.assertLess(r.budget.used_kedi_h, p.dose)
+
+    def test_segment_starts_keep_cooldown_gap(self):
+        """段间起点仍按 i×(seg_min + 5) 排布：相邻段间隔 ≥ 5 min 冷却。
+
+        取 duration=45（n=2、seg_min=20 min）：钟点取整不会吃掉冷却
+        （duration=60 时 seg_min=27.5，分钟取整会把间隔显示成 4 min，
+        是 _clock_add 的取整显示伪差，不是窗口延出）。
+        """
+        p = make_plan(duration=45)
+        w = make_window(p)
+        r = to_segments(p, good_day(), good_state(), DayBudget(10.0), w)
+        self.assertEqual(len(r.segments), 2)
+        gap = (
+            (int(r.segments[1].start_clock[:2]) * 60 + int(r.segments[1].start_clock[3:]))
+            - (int(r.segments[0].end_clock[:2]) * 60 + int(r.segments[0].end_clock[3:]))
+        ) % (24 * 60)
+        self.assertGreaterEqual(gap, 5)
 
 
 if __name__ == "__main__":

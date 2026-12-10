@@ -30,10 +30,14 @@ def _state_df(*rows: dict) -> pd.DataFrame:
 
 class TestNightStats(unittest.TestCase):
     def test_efficiency_waso_and_awakenings(self):
+        # 注意：切夜口径已统一为 readers.nights 的「起始差 > 3600 s」，
+        # 旧测试的行粒度（23:00–01:00 一行 2 h）在起始差口径下会被切成两夜；
+        # 这里把睡眠行压到 10 min，让起始差 40 min ≤ 60 min 保持同一夜，
+        # 断言数值与旧版一致（7.5/8、WASO 30、觉醒 1、中点 3.0）。
         df = _state_df(
-            _seg("2025-01-01 23:00", "2025-01-02 01:00", "light"),
-            _seg("2025-01-02 01:00", "2025-01-02 01:30", "wakeup"),
-            _seg("2025-01-02 01:30", "2025-01-02 07:00", "deep"),
+            _seg("2025-01-01 23:00", "2025-01-01 23:10", "light"),
+            _seg("2025-01-01 23:10", "2025-01-01 23:40", "wakeup"),
+            _seg("2025-01-01 23:40", "2025-01-02 07:00", "deep"),
         )
         nights = realdata.night_stats(df)
         self.assertEqual(len(nights), 1)
@@ -44,15 +48,44 @@ class TestNightStats(unittest.TestCase):
         self.assertEqual(n.awakenings, 1)
         self.assertAlmostEqual(n.midpoint, 3.0, places=6)
 
+    def test_split_rule_matches_readers_start_gap(self):
+        """切夜统一为 readers 口径：起始差 > 3600 s 才切块。
+
+        旧口径比较「本段起点 − 上段终点」，在起始差 [60,61) min 处与
+        readers 结果不同；统一后同一分期表在两个入口切出同一套夜。
+        """
+        # 起始差 60 min（23:00 → 00:00）→ 不切，合并成一夜
+        merged = _state_df(
+            _seg("2025-01-01 23:00", "2025-01-01 23:10", "light"),
+            _seg("2025-01-01 23:10", "2025-01-02 00:00", "wakeup"),
+            _seg("2025-01-02 00:00", "2025-01-02 07:00", "deep"),
+        )
+        nights = realdata.night_stats(merged)
+        self.assertEqual(len(nights), 1)
+        self.assertAlmostEqual(nights[0].bed_clock, 23.0, places=6)
+        self.assertAlmostEqual(nights[0].duration_h, 8.0, places=6)
+
+        # 起始差 61 min（23:00 → 00:01）→ 切块；23:00 的 10 min 块 < 2 h 被丢弃，
+        # 唯一入表的夜从 00:01 起（旧口径会并成 23:00 起的一夜）
+        split = _state_df(
+            _seg("2025-01-01 23:00", "2025-01-01 23:10", "light"),
+            _seg("2025-01-01 23:10", "2025-01-02 00:01", "wakeup"),
+            _seg("2025-01-02 00:01", "2025-01-02 06:00", "deep"),
+        )
+        nights2 = realdata.night_stats(split)
+        self.assertEqual(len(nights2), 1)
+        self.assertAlmostEqual(nights2[0].bed_clock, 1 / 60, places=3)
+
     def test_short_block_is_not_a_main_night(self):
         df = _state_df(_seg("2025-01-01 14:00", "2025-01-01 15:00", "light"))
         self.assertEqual(realdata.night_stats(df), [])
 
     def test_short_awakenings_not_counted(self):
+        # 与旧版同断言；行粒度调整使起始差 12 min ≤ 60 min 保持同一夜
         df = _state_df(
-            _seg("2025-01-01 23:00", "2025-01-02 03:00", "light"),
-            _seg("2025-01-02 03:00", "2025-01-02 03:02", "wakeup"),
-            _seg("2025-01-02 03:02", "2025-01-02 07:00", "light"),
+            _seg("2025-01-01 23:00", "2025-01-01 23:10", "light"),
+            _seg("2025-01-01 23:10", "2025-01-01 23:12", "wakeup"),
+            _seg("2025-01-01 23:12", "2025-01-02 07:00", "light"),
         )
         n = realdata.night_stats(df)[0]
         self.assertEqual(n.awakenings, 0)
@@ -65,18 +98,111 @@ class TestNightStats(unittest.TestCase):
         self.assertAlmostEqual(n.cbtmin_proxy, 5.0, places=6)
 
 
+class TestValidityGateWiring(unittest.TestCase):
+    """逐夜有效性门（decision.gates.validity_gate）接线：DELETE 不入锚点、FLAG 带标记。"""
+
+    def test_normal_night_accepted(self):
+        df = _state_df(_seg("2025-01-01 23:00", "2025-01-02 07:00", "light"))
+        diag: dict[str, int] = {}
+        nights = realdata.night_stats(df, diagnostics=diag)
+        self.assertEqual(len(nights), 1)
+        self.assertFalse(nights[0].flagged)
+        self.assertAlmostEqual(nights[0].missing_rate, 0.0, places=6)
+        self.assertEqual(diag.get("accept"), 1)
+        self.assertNotIn("reason:impossible", diag)
+
+    def test_missing_night_flagged_not_deleted(self):
+        # 睡眠行各 10 min、行间 50 min 空洞（无任何分期行）：窗口覆盖 50/210，
+        # 缺失 ≈ 76%（50%–90%）→ FLAG：进入锚点统计但带标记
+        df = _state_df(
+            _seg("2025-01-01 23:00", "2025-01-01 23:10", "light"),
+            _seg("2025-01-01 23:50", "2025-01-02 00:00", "light"),
+            _seg("2025-01-02 00:40", "2025-01-02 00:50", "deep"),
+            _seg("2025-01-02 01:30", "2025-01-02 01:40", "deep"),
+            _seg("2025-01-02 02:20", "2025-01-02 02:30", "light"),
+        )
+        diag: dict[str, int] = {}
+        nights = realdata.night_stats(df, diagnostics=diag)
+        self.assertEqual(len(nights), 1)
+        self.assertTrue(nights[0].flagged)
+        self.assertGreaterEqual(nights[0].missing_rate, 0.5)
+        self.assertLess(nights[0].missing_rate, 0.9)
+        self.assertIn("标记但不删", nights[0].gate_note)
+        self.assertEqual(diag.get("flag"), 1)
+
+    def test_impossible_value_deletes_night(self):
+        # state_value 为 NaN（不在 0–3）→ 物理不可能 → DELETE，不入锚点统计
+        bad = _seg("2025-01-02 00:00", "2025-01-02 01:00", "REM")
+        bad["state_value"] = float("nan")
+        df = _state_df(
+            _seg("2025-01-01 23:00", "2025-01-02 07:00", "deep"),
+            bad,
+        )
+        diag: dict[str, int] = {}
+        nights = realdata.night_stats(df, diagnostics=diag)
+        self.assertEqual(nights, [])
+        self.assertEqual(diag.get("delete"), 1)
+        self.assertEqual(diag.get("reason:impossible"), 1)
+
+    def test_reason_codes_accumulate(self):
+        bad = _seg("2025-01-03 01:00", "2025-01-03 01:30", "REM")
+        bad["state_value"] = float("nan")
+        df = _state_df(
+            _seg("2025-01-01 23:00", "2025-01-02 07:00", "deep"),
+            _seg("2025-01-03 00:00", "2025-01-03 03:00", "deep"),
+            bad,
+        )
+        diag: dict[str, int] = {}
+        nights = realdata.night_stats(df, diagnostics=diag)
+        self.assertEqual(len(nights), 1)  # NaN 块被 DELETE
+        self.assertEqual(diag.get("accept"), 1)
+        self.assertEqual(diag.get("delete"), 1)
+        self.assertEqual(diag.get("reason:impossible"), 1)
+
+
 class TestNap(unittest.TestCase):
     def test_daytime_nap_counted(self):
         df = _state_df(
             _seg("2025-01-01 14:00", "2025-01-01 14:30", "light"),
             _seg("2025-01-01 23:00", "2025-01-02 07:00", "light"),
         )
-        # 1 个日历日（1 月 1 日）→ 30 min/天
+        # 含夜记录的天数 = 1（1 月 1 日）→ 30 min/天
         self.assertAlmostEqual(realdata.nap_minutes_per_day(df, []), 30.0, places=6)
 
     def test_night_sleep_not_counted_as_nap(self):
         df = _state_df(_seg("2025-01-01 23:00", "2025-01-02 07:00", "light"))
         self.assertAlmostEqual(realdata.nap_minutes_per_day(df, []), 0.0, places=6)
+
+    def test_cross_midnight_night_counts_once(self):
+        """小睡分母 = 含夜记录的天数：跨午夜的一夜只算 1 天。
+
+        同一夜分成两行（23:00–00:00、00:00–07:00）时，旧口径按逐行
+        normalize 计 2 个日历日，30 min 小睡 → 15 min/天，低估一半；
+        新口径按主睡块起始日期去重 → 1 天 → 30 min/天。
+        """
+        df = _state_df(
+            _seg("2025-01-01 14:00", "2025-01-01 14:30", "light"),
+            _seg("2025-01-01 23:00", "2025-01-02 00:00", "light"),
+            _seg("2025-01-02 00:00", "2025-01-02 07:00", "deep"),
+        )
+        self.assertAlmostEqual(realdata.nap_minutes_per_day(df, []), 30.0, places=6)
+
+    def test_denominator_is_distinct_night_dates(self):
+        # 两夜（1 月 1 日与 1 月 2 日起）→ 分母 2；夜间睡眠块不计入分子
+        df = _state_df(
+            _seg("2025-01-01 14:00", "2025-01-01 14:30", "light"),
+            _seg("2025-01-01 23:00", "2025-01-02 07:00", "light"),
+            _seg("2025-01-02 23:00", "2025-01-03 07:00", "deep"),
+        )
+        self.assertAlmostEqual(realdata.nap_minutes_per_day(df, []), 15.0, places=6)
+
+    def test_no_nights_falls_back_to_calendar_days(self):
+        # 无 ≥2 h 主睡段：退回日历日数（≥1），避免除零
+        df = _state_df(
+            _seg("2025-01-01 14:00", "2025-01-01 14:30", "light"),
+            _seg("2025-01-02 15:00", "2025-01-02 15:30", "light"),
+        )
+        self.assertAlmostEqual(realdata.nap_minutes_per_day(df, []), 30.0, places=6)
 
 
 class TestRestActivity(unittest.TestCase):

@@ -86,11 +86,14 @@ class NightDecision:
 
 
 def night_gate(n: NightInput, cfg: AppConfig = DEFAULT_CONFIG) -> NightDecision:
-    """三级确认：设备两类通道 + 照护者。
+    """三级确认：纯布尔 2-of-3 投票，无时间一致性校验。
 
-    - 两类通道在 ±10 min 内同向 → 判为确认觉醒
+    - 床垫 / 腕表 / 照护者确认三类通道任意两类为真 → 判为确认觉醒；
+      NightInput 无时间戳，结构上不存在「±10 min 同向」校验
+      （待事件时间戳接入后补）
     - 单设备通道或缺失 → 0 lx
-    - 独居无第三方旁证 → 0 lx，标"夜间仅监测"
+    - 独居体现为 caregiver_confirm=False：仍须床垫 + 腕表两类设备通道
+      同时确认，并非「独居即 0 lx」
     - 确认觉醒之外还须叠加"有安抚需求"（离床、坐起、激越）
     """
     confirmed = (n.bed_motion and n.watch_motion) or (n.bed_motion and n.caregiver_confirm) or (
@@ -227,12 +230,15 @@ class SegmentDecision:
 
 
 #: 四种 status 的原因码；每个 status 都必须带一个，否则事后无法归因。
+#: BUDGET_EXCEEDED 属于 refused：R2（预算封顶）是模块级硬规矩，回退路径
+#: （mode="planned"）也不得例外——预算不足时拒绝并转人工，而不是减量照发。
 STATUS_REASON_CODES = {
     "executed": ("AS_PRESCRIBED", "NIGHT_SOOTHING"),
     "adjusted": ("LATE_WAKE_SHIFT", "GLARE_DOWNGRADE"),
     "deferred": ("AWAY_FROM_HOME", "DEVICE_NOT_READY", "PLAN_NO_LIGHT",
                  "LIVE_GATE_BLOCKED", "NIGHT_GATE_BLOCKED"),
-    "refused": ("FELL_TODAY", "PHOTOSENSITIVE_MED", "SHIFT_CROSSES_LOBE"),
+    "refused": ("FELL_TODAY", "PHOTOSENSITIVE_MED", "SHIFT_CROSSES_LOBE",
+                "BUDGET_EXCEEDED"),
 }
 
 
@@ -291,6 +297,9 @@ def segment_gate(
     )
     if not confirmed:
         return SegmentDecision(False, 0.0, 0.0, "两路确认缺一 → 0 lx", False)
+    # 为什么照护者确认即满足「安抚需求」条件：照护者主动确认本身就说明
+    # 有人在场照看，视为在场监督，可以开治疗光——设备通道只证明「醒着」，
+    # 照护者确认证明「有人管」。因此 needs 里并上 caregiver_confirm。
     needs = state.off_bed or state.sitting_up or state.agitation or state.caregiver_confirm
     if not needs:
         return SegmentDecision(False, 0.0, 0.0, "无清醒/安抚需求 → 0 lx", False)
@@ -326,7 +335,8 @@ def to_segments(
 ) -> ExecutionResult:
     """在处方窗口内「打折扣」，不产生新窗口、不改方向。
 
-    `mode="planned"` 是回退路径：原样翻译成单段（等价 `to_command`）。
+    `mode="planned"` 是回退路径：原样翻译成单段（等价 `to_command`），
+    但 R2 预算检查不豁免——超预算返回 `refused`/`BUDGET_EXCEEDED`。
     `mode="adaptive"` 依次走 可行性门 → 时点平移 → 剂量减档 → 分段 → 实时门控 → 记账。
     """
     out = budget.copy()
@@ -335,6 +345,12 @@ def to_segments(
         cmd = to_command(plan, window.start_clock, window.spectrum, cfg)
         if cmd is None:
             return ExecutionResult("deferred", (), "PLAN_NO_LIGHT", out)
+        # R2 预算检查必须先于记账：planned 是回退路径，但回退只换执行路径，
+        # 不豁免预算封顶（模块级硬规矩，无例外）。超预算 → refused 转人工，
+        # 而不是「减量照发」——减量决策只能由决策层重算，execution 不得代劳。
+        dose_full = cmd.illuminance_kedi * cmd.duration_min / 60.0
+        if not out.can_afford(dose_full, cap_ratio):
+            return ExecutionResult("refused", (), "BUDGET_EXCEEDED", out)
         seg = LightSegment(
             cmd.start_clock, _clock_add(cmd.start_clock, cmd.duration_min),
             cmd.illuminance_kedi, cmd.spectrum, "按处方原样执行（planned 回退）",
@@ -371,7 +387,14 @@ def to_segments(
 
     # 4 分段：30–90 min 拆成 2–4 段，段间冷却 5 min
     n = max(2, min(4, round(duration / 30)))
-    seg_min = duration / n
+    # 段长 =（处方时长 − (n−1)×冷却 5 min）/ n：冷却从段长里扣除，而不是
+    # 在段外追加。保证「末段结束 = 起点 + 处方时长」，窗口不再被
+    # (n−1)×5 min 的冷却延出——否则后移段会侵蚀决策层预留的
+    # 「距就寝 ≥3 h」余量（planner.delay_to_bedtime），那是决策层算好的
+    # 安全边界，执行层无权吃掉。代价是总给光时长随段数略减（≤ 处方，
+    # 方向安全，符合 R3 只降不升）。处方最短 30 min（config durations_min），
+    # (n−1)×5 ≤ 15 < 30，段长恒为正。
+    seg_min = (duration - (n - 1) * 5.0) / n
     start = _clock_add(window.start_clock, shift)
 
     status, reason_code = "executed", "AS_PRESCRIBED"

@@ -7,7 +7,8 @@
 ============ ====================================================
 相位估计误差   估计相位与参考相位的圆周绝对差（分钟）
 区间覆盖率     参考相位落入 90% 置信区间的比例
-错误给光率     相位误差超过阈值（默认 90 min）仍发出处方的比例
+错误给光率     在「期望给光」的决策日里，相位误差超阈值（固定 90 min）仍发出处方的比例；
+                无期望给光日时为 NaN（指标无定义）
 融合增益       多模态相对单模态的 MAE 下降幅度
 ============ ====================================================
 """
@@ -75,27 +76,39 @@ def phase_errors_minutes(est, truth, period: float = 24.0) -> np.ndarray:
     return wrap_hours(np.asarray(est, float) - np.asarray(truth, float), period) * 60.0
 
 
-def error_light_rate(errors_hours, prescribed=None, threshold_hours: float = 1.5) -> float:
-    """错误给光率：误差超阈值仍发出处方的比例。
+def error_light_rate(errors_hours, expected=None, threshold_hours: float = 1.5, *, prescribed=None) -> float:
+    """错误给光率：在「期望给光」的决策日里，误差超阈值仍发出处方的比例。
 
     Parameters
     ----------
     errors_hours : 每次决策时的相位误差（小时）
-    prescribed   : 布尔数组，True 表示该次决策给出了处方；None 表示全部给出
-    threshold_hours : 误差阈值，默认 90 min（报告表 4）
+    expected     : 布尔数组，True 表示该决策日**期望给光**（expected 为真）；
+                   None 表示全部决策日都期望给光
+    threshold_hours : 误差阈值，**固定 90 min**（1.5 h，报告表 4 口径）
+    prescribed   : 旧参数名，等价 ``expected``；仅用于兼容
+                   scripts/sweep_*.py 的旧调用，新代码请传 ``expected``
+
+    分母是「期望给光的决策日」数，不是全部决策日数：不期望给光的决策日
+    （如 D 级日）没有「错误给光」可言，计入分母只会稀释错误率。
+    期望给光日为 0 时返回 NaN——指标无定义，不是 0（0 会伪装成「完美」）。
     """
     err = np.abs(np.asarray(errors_hours, dtype=float))
-    if prescribed is None:
-        prescribed = np.ones_like(err, dtype=bool)
+    if expected is None:
+        expected = prescribed
+    if expected is None:
+        expected = np.ones_like(err, dtype=bool)
     else:
-        prescribed = np.asarray(prescribed, dtype=bool)
-    ok = np.isfinite(err)
+        expected = np.asarray(expected, dtype=bool)
+    ok = np.isfinite(err) & expected
     if not ok.any():
         return float("nan")
-    missed = (err > threshold_hours) & prescribed & ok
-    return float(missed.sum() / max(ok.sum(), 1))
-    # 为什么默认阈值是 90 min：报告表 4 的判定口径——误差超过 90 min
-    # 给光，处方大概率落在 PRC 错误相位上，属于「有害给光」；
+    missed = (err > threshold_hours) & expected & np.isfinite(err)
+    return float(missed.sum() / ok.sum())
+    # 为什么默认阈值是固定 90 min 而不是「1.2×SD」：代码与报告表 4 的
+    # 实际判定口径就是固定 90 min（1.5 h）——误差超过 90 min 给光，
+    # 处方大概率落在 PRC 错误相位上，属于「有害给光」；早期文档曾出现
+    # 「1.2 倍离散度」的旧口径，与本函数实现不一致，以本函数（固定
+    # 90 min）为准。
     # 为什么用 abs(err)：前移与后移同样危险，方向不豁免。
 
 

@@ -18,6 +18,14 @@ ScanWatch 的睡眠分期与步数，没有皮温、心率也稀疏，因此能�
   「行为族 CBTmin 代理」，不是生理真值。
 - 真实数据没有 DLMO / CBT 真值，所以「相对参照的误差」在本模块里定义为
   **逐夜相对本人多夜中位数的离散度**，不是精度；报告里必须按这个措辞写。
+- 切夜口径与 ``sensing.readers.Participant.nights`` 完全一致：相邻睡眠段的
+  **起始差** > 3600 s 才切块（详见 ``night_stats`` 为什么选 readers 口径）。
+- 逐夜清洗接 ``decision.gates.validity_gate``：DELETE 夜不进入任何锚点统计，
+  FLAG 夜进入但带 ``flagged`` 标记；各原因码计数经 ``night_stats`` 的
+  ``diagnostics`` 出参累计，供 SubjectResult 诊断。normality_gate 本轮不接：
+  真实数据缺多通道信号，无法判「多通道一致」，先只做有效性门。
+- 小睡日均的分母是「含夜记录的天数」，不是日历日数（详见
+  ``nap_minutes_per_day`` 为什么改口径）。
 """
 
 from __future__ import annotations
@@ -27,6 +35,7 @@ from statistics import mean
 
 import numpy as np
 
+from ..decision.gates import GateDecision, validity_gate
 from ..decision.phenotyping import DirectionInput, FeatureInput, phenotype
 from ..sensing.anchors import SleepNight, circular_median, sleep_midpoint
 
@@ -50,7 +59,7 @@ def _clock_hour(ts) -> float:
 
 @dataclass(frozen=True)
 class NightStats:
-    """一夜主睡段的派生量。"""
+    """一夜主睡段的派生量，附逐夜有效性门（validity_gate）的清洗结论。"""
 
     bed_clock: float
     wake_clock: float
@@ -58,6 +67,19 @@ class NightStats:
     efficiency: float
     waso_min: float
     awakenings: int
+    # --- 有效性门输入与结论（本轮新增；DELETE 夜不会出现在列表里）---
+    missing_rate: float = 0.0
+    """主睡段窗口内未被任何分期行覆盖的时间比例（口径见 night_stats）。"""
+    artifact_rate: float = 0.0
+    """睡眠分期表无方差通道，恒取 0（最诚实的近似，口径见 night_stats）。"""
+    impossible_value: bool = False
+    """窗口内存在 Start ≥ End 或 state_value 不在 0–3 的行。"""
+    flagged: bool = False
+    """FLAG 夜：进入锚点统计但带标记；DELETE 夜已剔除。"""
+    gate_reason_code: str | None = None
+    """DELETE 原因码（not_worn / fault / impossible）；FLAG / ACCEPT 为 None。"""
+    gate_note: str = ""
+    """validity_gate 的说明文案（FLAG 时写明「标记但不删」）。"""
 
     @property
     def midpoint(self) -> float:
@@ -69,11 +91,39 @@ class NightStats:
         return (self.midpoint + self.duration_h / 2.0 - WAKE_BEFORE_CBTMIN_H) % 24.0
 
 
-def night_stats(state_df) -> list[NightStats]:
-    """从睡眠分期表（``readers.Participant.sleep_state``）提取主睡段。
+def _bump(diagnostics: dict[str, int] | None, key: str) -> None:
+    """诊断计数累加；diagnostics 为 None 时不收集（出参可选）。"""
+    if diagnostics is not None:
+        diagnostics[key] = diagnostics.get(key, 0) + 1
 
-    复杂度 O(n) 单遍：相邻睡眠段间隔 > 60 min 视为断开，块边界用上一段的
-    结束时刻比较，因此中间夹着清醒段也不会把同一夜拆成两段。
+
+def night_stats(state_df, diagnostics: dict[str, int] | None = None) -> list[NightStats]:
+    """从睡眠分期表提取主睡段，并做逐夜有效性门清洗（``validity_gate``）。
+
+    切夜口径（与 ``sensing.readers.Participant.nights`` 统一）：相邻睡眠段的
+    **起始差** > 3600 s 才切块。为什么选 readers 口径：readers 是数据入口，
+    其余口径必须与其对齐；start-to-start 判据对「睡眠 → 短暂清醒 → 再入睡」
+    天然容错。旧版用「本段起点 − 上一段终点」比较，在起始差 [60,61) min
+    且中间夹着清醒段时，会与 readers 切出不同的块数（同一个人、两个
+    入口、两套夜）。
+
+    逐夜质量（口径与 ``sensing.quality`` 一致）：
+    - missing_rate：主睡段窗口 [块起点, 块终点] 内未被任何分期行覆盖的
+      时间比例。睡眠分期表没有 NaN 标记，「行缺口」就是缺失——与
+      ``quality.missing_rate`` 的「缺失样本占比」同语义；
+    - artifact_rate：睡眠分期是离散标签（0–3）、没有方差通道，
+      ``quality.zero_variance_ratio`` 的「长恒值段」判据不适用（连续 light
+      段是正常睡眠），取 0.0 并注明：这是「不因伪迹删夜」的最诚实近似，
+      夜间伪迹主要由活动/温度通道暴露，睡眠垫分期自带设备侧清洗；
+    - impossible_value：窗口内存在 Start ≥ End 或 state_value 不在 0–3
+      （含 NaN）的行，即物理不可能。
+
+    清洗（``decision.gates.validity_gate``）：DELETE 夜不进入返回列表
+    （不进入任何锚点统计）；FLAG 夜进入但 ``flagged=True``。
+    ``diagnostics`` 传空 dict 时按原因码累计计数，键为 accept / flag /
+    delete / reason:not_worn / reason:fault / reason:impossible，供
+    SubjectResult 诊断。normality_gate 本轮不接：缺多通道信号（见模块
+    docstring）。
     """
     if state_df.empty:
         return []
@@ -87,19 +137,34 @@ def night_stats(state_df) -> list[NightStats]:
     block_of: list[int] = []
     block_start: list = []
     block_end: list = []
+    prev_start = None
     for s, e in zip(starts, ends):
-        if not block_end or (s - block_end[-1]).total_seconds() > 3600:
+        if prev_start is None or (s - prev_start).total_seconds() > 3600:
             block_start.append(s)
             block_end.append(e)
             block_of.append(len(block_end) - 1)
         else:
             block_end[-1] = max(block_end[-1], e)
             block_of.append(len(block_end) - 1)
+        prev_start = s
 
     n_blocks = len(block_end)
     sleep_h = [0.0] * n_blocks
     for i, b in enumerate(block_of):
         sleep_h[b] += _hours_between(starts[i], ends[i])
+
+    # 逐夜质量：覆盖缺口（missing）与物理不可能行（impossible）
+    covered = [0.0] * n_blocks
+    impossible = [False] * n_blocks
+    has_state = "state_value" in df.columns
+    for i, (bs, be) in enumerate(zip(block_start, block_end)):
+        seg = df[(df["End time"] > bs) & (df["Start time"] < be)]
+        for row_start, row_end in zip(seg["Start time"], seg["End time"]):
+            overlap = min(row_end, be) - max(row_start, bs)
+            covered[i] += max(overlap.total_seconds(), 0.0) / 3600.0
+        if has_state:
+            if seg["state_value"].isna().any() or (seg["Start time"] >= seg["End time"]).any():
+                impossible[i] = True
 
     wake = df[df["Sleep state"] == "wakeup"]
     waso = [0.0] * n_blocks
@@ -122,6 +187,19 @@ def night_stats(state_df) -> list[NightStats]:
         dur = _hours_between(block_start[b], block_end[b])
         if dur < MIN_MAIN_SLEEP_H:
             continue
+        missing = 1.0 - min(covered[b] / dur, 1.0)
+        artifact = 0.0  # 无方差通道：恒 0 的诚实近似（见 docstring）
+        res = validity_gate(
+            missing_rate=missing,
+            artifact_rate=artifact,
+            impossible_value=impossible[b],
+        )
+        _bump(diagnostics, "accept" if res.decision == GateDecision.ACCEPT
+              else ("flag" if res.decision == GateDecision.FLAG else "delete"))
+        if res.reason_code:
+            _bump(diagnostics, f"reason:{res.reason_code}")
+        if res.decision == GateDecision.DELETE:
+            continue  # DELETE 夜不进入锚点统计
         out.append(
             NightStats(
                 bed_clock=_clock_hour(block_start[b]),
@@ -130,6 +208,12 @@ def night_stats(state_df) -> list[NightStats]:
                 efficiency=sleep_h[b] / dur,
                 waso_min=waso[b],
                 awakenings=awakenings[b],
+                missing_rate=round(missing, 4),
+                artifact_rate=artifact,
+                impossible_value=impossible[b],
+                flagged=res.decision == GateDecision.FLAG,
+                gate_reason_code=res.reason_code,
+                gate_note=res.note,
             )
         )
     return out
@@ -147,11 +231,18 @@ def _bisect_block(boundaries, ts) -> int:
     return lo - 1
 
 
-def nap_minutes_per_day(state_df, nights: list[NightStats]) -> float:
+def nap_minutes_per_day(state_df, nights: list[NightStats] | None = None) -> float:
     """日间小睡（07–21 点之间、短于主睡段的睡眠块）的日均分钟数。
 
-    只统计不落在主睡段窗口内的短睡块；当天没有主睡段时，短块仍按日间小睡计
-    （真实设备的「未佩戴」无法与「白天睡」区分，这一条在文档里写明）。
+    分母是「含夜记录的天数」：按与 ``night_stats`` 相同的「起始差 > 3600 s」
+    口径切块，块长 ≥ 2 h 即一夜，取各夜**起始日期**去重计数。
+    为什么不用日历日数（逐行 ``dt.normalize().nunique()``）：一夜跨两个
+    日历日时（如 23:00–07:00），同一夜的分期行会落在两天，分母 ≈ 2×夜数，
+    日均小睡被低估近一半。无夜记录时退回日历日数（≥1），避免除零。
+
+    ``nights`` 参数保留签名兼容（NightStats 无日期字段，当前不参与分母
+    计算）。只统计短于主睡段（< 2 h）的睡眠块；当天没有主睡段时，短块
+    仍按日间小睡计（真实设备的「未佩戴」无法与「白天睡」区分，文档已写明）。
     """
     if state_df.empty:
         return float("nan")
@@ -159,6 +250,23 @@ def nap_minutes_per_day(state_df, nights: list[NightStats]) -> float:
     asleep = df[df["state_value"].between(1, 3)].sort_values("Start time")
     if asleep.empty:
         return float("nan")
+
+    # 分母：含夜记录的天数（同 night_stats 口径切块，块起始日期去重）
+    night_dates: set = set()
+    prev_start = None
+    b_start = b_end = None
+    for s, e in zip(asleep["Start time"], asleep["End time"]):
+        if prev_start is None or (s - prev_start).total_seconds() > 3600:
+            if b_start is not None and _hours_between(b_start, b_end) >= MIN_MAIN_SLEEP_H:
+                night_dates.add(b_start.normalize())
+            b_start, b_end = s, e
+        else:
+            b_end = max(b_end, e)
+        prev_start = s
+    if b_start is not None and _hours_between(b_start, b_end) >= MIN_MAIN_SLEEP_H:
+        night_dates.add(b_start.normalize())
+    days = len(night_dates) or max(state_df["Start time"].dt.normalize().nunique(), 1)
+
     lo, hi = NAP_WINDOW
     total = 0.0
     for s, e in zip(asleep["Start time"], asleep["End time"]):
@@ -169,7 +277,6 @@ def nap_minutes_per_day(state_df, nights: list[NightStats]) -> float:
         if not (lo <= clock < hi):
             continue
         total += dur_h * 60.0
-    days = max((state_df["Start time"].dt.normalize().nunique()), 1)
     return total / days
 
 
@@ -235,12 +342,24 @@ def p90(values) -> float:
     return float(np.percentile(vals, 90))
 
 
-def subject_summary(pid: str, nights: list[NightStats], naps: float, ra_base: float, ra_cur: float) -> dict:
-    """把逐夜量与振幅汇总成一个受试者的描述量。"""
+def subject_summary(
+    pid: str,
+    nights: list[NightStats],
+    naps: float,
+    ra_base: float,
+    ra_cur: float,
+    diagnostics: dict | None = None,
+) -> dict:
+    """把逐夜量与振幅汇总成一个受试者的描述量。
+
+    ``diagnostics``：逐夜有效性门的原因码计数（``night_stats`` 的
+    ``diagnostics`` 出参），原样并入返回 dict 的 ``diagnostics`` 键，
+    供 SubjectResult 诊断使用（normality_gate 未接，计数只来自有效性门）。
+    """
     if not nights:
         return {}
     mid, spread = sleep_midpoint(build_nights_list(nights))
-    return {
+    out = {
         "pid": pid,
         "n_nights": len(nights),
         "n_days": None,
@@ -254,6 +373,9 @@ def subject_summary(pid: str, nights: list[NightStats], naps: float, ra_base: fl
         "ra_current": round(ra_cur, 3) if np.isfinite(ra_cur) else float("nan"),
         "cbtmin_proxy": round(circular_median([n.cbtmin_proxy for n in nights]), 2),
     }
+    if diagnostics is not None:
+        out["diagnostics"] = dict(diagnostics)
+    return out
 
 
 def classify(

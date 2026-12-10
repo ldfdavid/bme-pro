@@ -1,4 +1,4 @@
-﻿"""命令行入口。
+"""命令行入口。
 
     python -m bme_pro plan --demo --out ui/sample_plan.json
     python -m bme_pro plan --demo --no-thermal --bias 3.9
@@ -110,6 +110,8 @@ def assemble(
     # --- 置信度与降级 ---
     b = bias if bias is not None else bias_upper(ph, cfg)
     sigma_rand = cfg.anchor.sigma_thermal if (use_thermal and len(estimates) > 1) else cfg.anchor.sigma_behavioral
+    # degrade 调用参数保持不变：σ_tau 阈值（1.0 / 1.5 / 3.0 h）定义在
+    # decision.gates.degrade 里，修订阈值后这里自动生效，无需改调用。
     deg = degrade(
         missing_rate=0.18,
         tau_sigma=error_budget.tau_sigma(b, sigma_rand, nights),
@@ -126,6 +128,12 @@ def assemble(
         ),
         cfg,
     )
+    # 误差预算「显示」口径：单夜 σ 用 assemble 产出的**融合锚 σ**（est.sigma，
+    # anchors.fuse 的输出），不再按通道硬选 config.anchor.sigma_thermal(0.6)
+    # 或 sigma_behavioral(1.45)。否则卡片上方「融合 CBTmin 的 σ」与下方
+    # 误差预算表的 σ 是两套数，同一页两个口径。degrade / state_machine 仍用
+    # sigma_rand（单夜随机 σ，决策判据），与本显示口径分开，参数不变。
+    sigma_fused = est.sigma
 
     # --- 决策层：把融合结果换到「自就寝起」坐标系 ---
     cbtmin_t = (est.cbtmin - subj.bed_clock) % 24.0
@@ -144,7 +152,7 @@ def assemble(
     # --- 敏感性、误差预算、曲线 ---
     sens = planner.bias_sensitivity(night, cfg)
     budget_rows = [
-        dict(r.__dict__, **{}) for r in error_budget.budget_table(b, sigma_rand)
+        dict(r.__dict__, **{}) for r in error_budget.budget_table(b, sigma_fused)
     ]
     curve = []
     for pt in prc.sample_curve(15, cfg.prc, dead_zone=cfg.planner.dead_zone, safety_zone=cfg.planner.safety_zone):
@@ -214,7 +222,8 @@ def assemble(
         "bias_sensitivity": sens,
         "budget": {
             "bias_h": round(b, 2),
-            "sigma_night_h": round(sigma_rand, 2),
+            # 融合 σ 口径：见上文 sigma_fused 的注释（与 fused.sigma_h 同源）。
+            "sigma_night_h": round(sigma_fused, 2),
             "table": budget_rows,
             "message": error_budget.bias_floor_message(b, cfg),
         },
@@ -306,7 +315,12 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd")
 
     p_plan = sub.add_parser("plan", help="生成次日方案")
-    p_plan.add_argument("--demo", action="store_true", help="使用合成数据")
+    p_plan.add_argument(
+        "--demo",
+        action="store_true",
+        help="使用内置合成演示数据。真实数据输入尚未接入 CLI（见 scripts/plan_real.py），"
+        "不带本开关时没有数据输入，直接报错退出。",
+    )
     p_plan.add_argument("--nights", type=int, default=7)
     p_plan.add_argument("--bias", type=float, default=None, help="设定系统偏倚 b（h）")
     p_plan.add_argument("--no-thermal", action="store_true", help="不使用双点皮温")
@@ -337,6 +351,15 @@ def main(argv: list[str] | None = None) -> int:
             flag = "禁光" if pt.near_cbtmin else ("无治疗窗" if pt.in_dead_zone else "")
             print(f"{pt.tau:5.2f}   {prc.hms(pt.tau):>10}      {pt.shift:+.3f}   {flag}")
         return 0
+
+    # --demo 是真实控制，不是死开关：assemble 只做合成数据演示，CLI 目前
+    # 没有接入任何真实数据输入（真实数据管线在 scripts/plan_real.py）。
+    # 不带 --demo 时必然没有数据输入，明确报错提示，而不是静默改用合成数据。
+    if not getattr(args, "demo", False):
+        ap.error(
+            "当前 CLI 只实现了 --demo 内置合成演示数据路径；真实数据输入尚未接入"
+            "（真实数据管线见 scripts/plan_real.py）。请加 --demo，或改用真实数据脚本。"
+        )
 
     # 默认命令 = plan
     payload = assemble(

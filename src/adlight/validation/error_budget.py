@@ -15,12 +15,16 @@ n → ∞ 时 e → b。曲线"先降后平"，**平台高度就是 b**。
 
 处方点通常瞄准 PRC 峰顶，偏离峰顶的幅度损失是二次型的：
 
-    loss(e) = 1 - exp(-e² / (2σ_peak²)),  σ_peak = 2.0 h
+    loss(e) = 1 - exp(-e² / (2σ_peak²)),  σ_peak = config.prc.sigma（现 2.0 h）
 
 因此"7 夜之后还要不要加夜"完全取决于 b：b 小则值得加，b 大则纯浪费。
 判据取随机项贡献 ≤ 5%，即 σ/√n ≤ b/3：
 
     n* = 9σ² / b²
+
+10% 幅度损失对应的最大容许总误差
+
+    e_max = sqrt(-8·ln 0.9) ≈ 0.9181 h
 
 详见 docs/30-validation/bias-vs-noise.md 与 ADR-0003。
 """
@@ -32,8 +36,18 @@ from dataclasses import dataclass
 
 from ..config import DEFAULT_CONFIG, AppConfig
 
-PEAK_SIGMA = 2.0
-"""PRC 峰宽（h），与 PRCParams.sigma 一致。"""
+PEAK_SIGMA = DEFAULT_CONFIG.prc.sigma
+"""PRC 峰宽（h），单一真相源：直接取 ``config.prc.sigma``，不复制字面量。
+
+为什么不再写 ``2.0``：峰宽只有一个定义（config.py 里带 LIT/SET 来源标注），
+复制一份字面量会出现两处漂移——改 config 时这里的幅度损失公式静默用旧值，
+误差预算与 PRC 曲线就会自相矛盾。"""
+
+#: 10% 幅度损失容差（默认 target_loss）对应的最大容许总误差（h）：
+#: e_max = sqrt(−8·ln 0.9) ≈ 0.9181。与 ``nights_needed`` 在
+#: target_loss=0.10 时的内部推导同值同口径（单一真相源，见
+#: ``bias_floor_message`` 的分界）。
+E_MAX_10PCT = math.sqrt(-8.0 * math.log(0.9))
 
 
 def tau_sigma(bias: float, sigma_night: float, nights: int) -> float:
@@ -53,6 +67,8 @@ def nights_needed(bias: float, sigma_night: float, target_loss: float = 0.10) ->
     """达到给定幅度损失所需的夜数；b 过大时返回 None（任何夜数都达不到）。"""
     # loss = 1 - exp(-e²/8) <= target  ⇒  e <= sqrt(-8 ln(1-target))
     e_max = math.sqrt(-8.0 * math.log(1.0 - target_loss))
+    # target_loss=0.10（默认）时 e_max = E_MAX_10PCT：bias_floor_message 的
+    # 无解分界与这里同值同口径，改默认容差时两处要一起改。
     if bias >= e_max:
         return None
     return max(1.0, (sigma_night / math.sqrt(e_max**2 - bias**2)) ** 2)
@@ -105,15 +121,23 @@ def summary(bias: float, sigma_night: float, nights: int) -> dict[str, float | i
 
 
 def bias_floor_message(bias: float, cfg: AppConfig = DEFAULT_CONFIG) -> str:
-    """一句话结论，可直接写进报告。"""
+    """一句话结论，可直接写进报告。
+
+    分界推导：0.3 与 E_MAX_10PCT（≈ 0.9181，即 nights_needed 在
+    target_loss=0.10 下的无解阈值 e_max = sqrt(−8·ln 0.9)）。
+    """
     if bias <= 0.3:
         return "偏倚可忽略：随机误差主导，加夜有效。"
-    if bias <= 1.0:
-        return f"偏倚 {bias:.1f} h：约 {stopping_nights(bias, cfg.anchor.sigma_behavioral):.0f} 夜后加夜不再划算。"
-    return (
-        f"偏倚 {bias:.1f} h 已超过 10% 幅度损失的容差："
-        "任何夜数都达不到该精度，必须外部标定或换用不共享该偏倚的观测。"
-    )
-    # 为什么分界取 0.3 / 1.0 h：1.0 h 对应 10% 幅度损失的最大容许误差
-    # e_max ≈ 0.92 h——偏倚超过它，加夜永远无解；0.3 h 是 config 里
+    if bias >= E_MAX_10PCT:
+        return (
+            f"偏倚 {bias:.1f} h 已超过 10% 幅度损失的容差（e_max ≈ {E_MAX_10PCT:.2f} h）："
+            "任何夜数都达不到该精度，必须外部标定或换用不共享该偏倚的观测。"
+        )
+    return f"偏倚 {bias:.1f} h：约 {stopping_nights(bias, cfg.anchor.sigma_behavioral):.0f} 夜后加夜不再划算。"
+    # 为什么分界取 0.3 / 0.9181 h：0.9181 = E_MAX_10PCT，是 10% 幅度损失
+    # 的最大容许总误差（与 nights_needed 的无解阈值同口径）——偏倚 ≥ 它，
+    # nights_needed 返回 None（加夜永远无解），消息必须落到同一个分支，
+    # 否则「表里显示无解、文案却说加夜划算」自相矛盾；0.3 h 是 config 里
     # sigma_floor 的量级，偏倚低于它即可视为被随机误差淹没、可忽略。
+    # 旧版用 1.0 分界：它只是 e_max 的凑整，且与 nights_needed 不一致，
+    # 0.9181–1.0 之间的偏倚会同时出现「无解」与「可加夜」两种说法。

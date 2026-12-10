@@ -365,6 +365,12 @@ def condition(df: pd.DataFrame, name: str, rate: float = 0.3, seed: int = 0) -> 
     """按报告 5.3 节的三档条件返回数据。
 
     C0 完整段（仅保留原始佩戴缺失）、C1 真实缺失段、C2 人工注入缺失 + 伪影。
+
+    .. deprecated::
+        死代码：全仓（scripts/、src/、tests/）已无调用者，三档条件的现行
+        实现是 ``inject_random_blocks``（C1）与 ``inject_missing_nights``（C2），
+        见 scripts/sweep_coverage.py。2026-12-10 审查确认后标注废弃，
+        下一轮清理删除；新代码请勿调用。
     """
     if name == "C0":
         out = df.copy()

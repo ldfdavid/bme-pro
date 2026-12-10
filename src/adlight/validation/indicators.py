@@ -29,6 +29,11 @@ class SubjectResult:
     window_hits: list[bool] = field(default_factory=list)
     degraded_expected: list[bool] = field(default_factory=list)
     degraded_actual: list[bool] = field(default_factory=list)
+    diagnostics: dict = field(default_factory=dict)
+    # 逐夜有效性门的原因码计数（realdata.night_stats 的 diagnostics 出参，
+    # 经 realdata.subject_summary 的 diagnostics 键透传进来，见
+    # scripts/stratify_real.py 的接线注释）。合成数据路径不产生该信息，
+    # 保持空 dict；本 dataclass 的聚合函数不读取该字段，行为不变。
 
 
 def median_phase_error(subjects: Iterable[SubjectResult]) -> float:
