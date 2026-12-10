@@ -75,7 +75,7 @@ window.TODAY_PLAN = {
  },
  "plan": {
   "give_light": true,
-  "reason": "纠正档（偏移 2.3 SE），目标相移 -0.50 h；候选按代价排序取最优",
+  "reason": "纠正档（偏移 2.3 离散度(SD)），目标相移 -0.50 h；候选按代价排序取最优",
   "clock": {
    "start": "07:00",
    "end": "07:30",

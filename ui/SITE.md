@@ -117,7 +117,7 @@ BME1101 中期 · 《面向阿尔茨海默病居家患者的准闭环自适应�
 - 两处导出（`export.js`，点了直接下载，右下角提示）：  - 输入区与图表之间：**记录 JSON**（`today-<日期>.json`，schema `bme1101.ops.record.v1`），含今日指标与基线差、建议、手填两行、光照设置、以及带时间戳的操作时间线（`changes`）。
   - 图表下方：**图表导出**，每张图各出一份 `PNG`（2× 位图，SVG→Canvas）与 `chart-<序号>-<标题>-<日期>.json`（schema `bme1101.ops.chart.v1`，含 15 天数值、基线、色带）。
   - 想验证导出内容而不下载：控制台执行 `TODAY_EXPORT.buildRecord()` / `TODAY_EXPORT.buildChart()`。
-- 数据只认一个文件：`demo/today/data.js` 的 `TODAY_DATA`（`series` 14 天 + `today` 当天）。填好它，指标、基线 ±1.2 SE、曲线、状态全自动更新，页面不用改。
+- 数据只认一个文件：`demo/today/data.js` 的 `TODAY_DATA`（`series` 14 天 + `today` 当天）。填好它，指标、基线 ±1.2 倍离散度(SD)、曲线、状态全自动更新，页面不用改。
 - 想看填满的样子：`demo/today/?sample=1`，顶部会挂“示例数据 · 非真实记录”的横幅；去掉参数回到空状态。
 - **全部数据**已拆成独立子站 `/demo/data/`：性别 ×（总表 + 6 指标）切换，数据来自 `dataset.js`（70 人）。今日页只留一行入口。真实数据不入库，仓库内的 `dataset.js` 是空占位；本地用 `tools/export_dataset.py` 从 xlsx 导出后覆盖即可查看。
 
@@ -137,3 +137,12 @@ BME1101 中期 · 《面向阿尔茨海默病居家患者的准闭环自适应�
 
 静态托管即可（GitHub Pages / Vercel / Netlify），站点根目录是 `ui/`，`index.html` 为入口。
 全部相对路径，放在项目页子路径（`/仓库名/`）下也不会 404。
+
+
+## 断网演示（C5，2026-12-10）
+
+整站与控制面板不依赖网络：样式、脚本、SVG 与数据全部本地相对路径，
+`ui/sample_plan.js` 用 `window.__PLAN__` 而非 `fetch`，`file://` 双击即可走完
+「今日卡片 → 分型 → 指标 → 偏倚敏感性 → 照护者输入 → 校验 → 导出 JSON」。
+验收步骤与静态核对命令见 `docs/50-ui/offline-demo.md`，3 分钟演示脚本见
+`docs/50-ui/demo-script.md`。`node ui/check_logic.js` 全部通过。

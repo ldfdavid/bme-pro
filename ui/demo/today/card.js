@@ -46,7 +46,7 @@
       : "今日不给光";
   }
   if ($("ctPheno")) $("ctPheno").textContent = ph.label || "—";
-  if ($("ctReason")) $("ctReason").textContent = give ? (pl.reason || "") : "不给光：" + (pl.reason || "条件不满足");
+  if ($("ctReason")) $("ctReason").textContent = give ? (pl.reason || "") : "不给光：" + (pl.reason || "条件不满足") + "｜执行状态 " + (pl.execution && pl.execution.reason_code ? pl.execution.reason_code : "LIVE_GATE_BLOCKED");
   if ($("ctState")) $("ctState").textContent = (P.state ? P.state.code : "—") + " · " + (P.state ? P.state.note : "");
   if ($("ctMeta")) {
     $("ctMeta").textContent = (P.meta ? P.meta.pid : "") + " · " + (P.meta ? P.meta.generated : "") +

@@ -83,7 +83,7 @@
         </div>
         <div class="kpi">
           <div class="v">0.53<small>h</small></div>
-          <div class="k">1.2 SE 个体阈值<br>72 人复算，SD 中位 1.16 h</div>
+          <div class="k">1.2 倍离散度(SD) 个体阈值<br>72 人复算，SD 中位 1.16 h</div>
         </div>
         <div class="kpi">
           <div class="v">≤ 0.5<small>h</small></div>
@@ -104,6 +104,27 @@
         </div>
         <span class="db-cta">进入面板 <i>→</i></span>
       </a>
+    </div>
+  </section>
+
+
+  <!-- ========================================================== 执行状态（Issue #39 P4） -->
+  <section class="sec" id="execution-status">
+    <div class="wrap">
+      <header class="sec-head rv">
+        <span class="sec-idx">执行 / EXECUTION</span>
+        <h2>今日为什么没给光</h2>
+        <p class="sec-sub">执行层只在处方窗口内打折扣：可以延后、减量、取消，不会加量或改方向。四种结果照护者各看到一句话。</p>
+      </header>
+      <table class="rv" style="width:100%;border-collapse:collapse;font-size:14px;margin-top:18px">
+        <thead><tr style="text-align:left;border-bottom:2px solid #d1d5db"><th style="padding:10px">结果</th><th style="padding:10px">界面文案</th><th style="padding:10px">原因码</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #e5e7eb"><td style="padding:10px">已执行 <code>executed</code></td><td style="padding:10px">已按处方给光；时点、剂量与处方一致。夜间安抚光单独记账，不计入治疗剂量。</td><td style="padding:10px"><code>AS_PRESCRIBED</code> / <code>NIGHT_SOOTHING</code></td></tr>
+          <tr style="border-bottom:1px solid #e5e7eb"><td style="padding:10px">已调整 <code>adjusted</code></td><td style="padding:10px">今日时点或剂量已下调，方向与处方一致，没有加量。</td><td style="padding:10px"><code>LATE_WAKE_SHIFT</code> / <code>GLARE_DOWNGRADE</code></td></tr>
+          <tr style="border-bottom:1px solid #e5e7eb"><td style="padding:10px">顺延 <code>deferred</code></td><td style="padding:10px">今日不给光：人不在家、设备未就绪、实时门控未通过或处方本身不给光。保持监测，明日复评。</td><td style="padding:10px"><code>AWAY_FROM_HOME</code> / <code>DEVICE_NOT_READY</code> / <code>LIVE_GATE_BLOCKED</code></td></tr>
+          <tr><td style="padding:10px">拒绝 <code>refused</code></td><td style="padding:10px">需照护者确认后再决定：跌倒、新增光敏药物，或时点平移会改变处方方向。系统不自动给光。</td><td style="padding:10px"><code>FELL_TODAY</code> / <code>PHOTOSENSITIVE_MED</code> / <code>SHIFT_CROSSES_LOBE</code></td></tr>
+        </tbody>
+      </table>
     </div>
   </section>
 

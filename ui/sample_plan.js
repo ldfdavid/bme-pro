@@ -2,7 +2,7 @@
 window.__PLAN__ = {
   "meta": {
     "version": "0.2.0",
-    "generated": "2026-12-03",
+    "generated": "2026-12-10",
     "pid": "SYN-001",
     "nights": 7,
     "use_thermal": true,
@@ -35,6 +35,7 @@ window.__PLAN__ = {
         "family": "thermal",
         "method": "DPG 峰 4.17 h + Δ1 1.50 h",
         "notes": [
+          "远端 ≥ 25 °C 的可信样本占比 100%",
           "夜间-日间 DPG 差 +4.20 °C（门槛 +0.40）",
           "参考量：12 h 平移相关 r = 0.21，谐波相位差 8.25 h",
           "DPG 峰谷差 6.41 °C"
@@ -83,7 +84,7 @@ window.__PLAN__ = {
   },
   "plan": {
     "give_light": true,
-    "reason": "纠正档（偏移 1.4 SE），目标相移 -0.50 h；候选按代价排序取最优",
+    "reason": "纠正档（偏移 1.4 离散度(SD)），目标相移 -0.50 h；候选按代价排序取最优（实际目标 -0.25 h，maintenance 模式）",
     "clock": {
       "start": "07:00",
       "end": "07:30",
