@@ -14,18 +14,16 @@ CONS 安全/伦理约束，不参与优化，只做硬过滤
 
 时间坐标约定
 ------------
-本期把 PRC 的自变量改为 ``tau_star``：**相对 CBTmin 的小时数**。
+PRC 的自变量为 ``tau_star``：**相对 CBTmin 的小时数**。
 
     tau_star = t - CBTmin        （小时，取 (-12, +12]）
 
-这与中期汇报 3.5 节原稿的 ``tau``（相对睡眠中点）只差一个原点平移：
-
-    tau_star = tau - 1.3
-
-峰位因此重标为 +3.7 / +16.2（原 5.0 / 17.5）。曲线形态、幅值、宽度、
-剂量参数全部不变。这样做的原因是 PRC 的物理原点本就是 CBTmin，
-把原点建在可测量的生理量上，而不是建在行为量加一个常数换算上
-（见 docs/90-adr/0002-tau-origin.md）。
+峰位直接取自 Khalsa 2003 原文（该文以 CBTmin 为相位 0）：前移峰 +4.05 h、
+后移峰 +19.38 h（= CBTmin 前 4.62 h）。不再经由「相对睡眠中点 + 常数平移」
+的换算链——原稿的 5.0/17.5 换算在 2026-12-10 对原文核对后废止
+（后移峰差值达 3.18 h），详见 docs/90-adr/0002-tau-origin.md 与本模块
+PRCParams 的字段注释。PRC 的物理原点本就是 CBTmin，把原点建在可测量的
+生理量上，而不是建在行为量加一个常数换算上（见 docs/90-adr/0002-tau-origin.md）。
 """
 
 from __future__ import annotations
@@ -39,23 +37,33 @@ class PRCParams:
     """相位反应曲线参数（double-Gaussian + 剂量饱和）。"""
 
     # --- 形态：文献峰位换到 CBTmin 坐标系（LIT, Khalsa 2003）---
-    advance_peak: float = 3.7
-    """前移峰位置，h after CBTmin。原稿相对睡眠中点为 5.0。"""
-    delay_peak: float = 16.2
-    """后移峰位置，h after CBTmin。原稿相对睡眠中点为 17.5。"""
+    advance_peak: float = 4.05
+    """前移峰位置，h after CBTmin（LIT, Khalsa 2003 原文：相位 4.05 h 处
+    前移区基线到峰幅值 2.32 h）。
+
+    旧值 3.7 由「相对睡眠中点 5.0 − 1.3」换算而来，与原文不符（差 0.35 h），
+    2026-12-10 修订为原文值。"""
+    delay_peak: float = 19.38
+    """后移峰位置，h after CBTmin（LIT, Khalsa 2003 原文：相位 19.38 h
+    = CBTmin 前 4.62 h 处后移区基线到峰幅值 2.70 h）。
+
+    旧值 16.2 由「相对睡眠中点 17.5 − 1.3」换算而来，与原文差 3.18 h，
+    2026-12-10 修订为原文值。"""
     sigma: float = 2.0
     """两个高斯峰的宽度（SET，无外部标定）。
 
-    为什么取 2.0：它决定两个峰的重叠程度。取 2.0 时，前移峰（3.7）在 CBTmin
-    处只剩 exp(−3.7²/8) = 0.18 个峰高，后移峰（16.2）在同一处是 1e-9 量级，
+    为什么取 2.0：它决定两个峰的重叠程度。取 2.0 时，前移峰（4.05）在 CBTmin
+    处只剩 exp(−4.05²/8) ≈ 0.13 个峰高，后移峰（19.38）在同一处是
+    exp(−19.38²/8) ≈ 4e-21 量级，
     所以"凌晨不给光"不必额外加约束就近似成立。要改它，得先拟合 Khalsa 2003
     原始 PRC 的半高宽——证据矩阵里没有这个数。
     """
     window_sigma: float = 1.0
     """CBTmin 邻域乘性窗宽度（SET；**定义性参数**）。
 
-    窗函数 w(d) = 1 − exp(−d² / 2σw²)。取 σw = 1.0 的含义是"到 CBTmin 距离
-    1 h 处仍保留 61% 的相移能力、2 h 处保留 86%"。
+    窗函数 w(d) = 1 − exp(−d² / 2σw²)。取 σw = 1.0：到 CBTmin 距离 1 h 处
+    相移能力被压到 w(1) ≈ 39%、2 h 处 w(2) ≈ 86%。
+    （旧注释混用了 exp 与 1−exp 两种口径，2026-12-10 统一为 w 本身。）
 
     ⚠️ 它同时决定禁光半径：w(d) = 0.75 解出 d = √(2·ln4) = 1.665 h，
     `planner.safety_zone = 1.7` 就是这样来的。改这个值会**静默改变禁光区**，
@@ -81,11 +89,12 @@ class PRCParams:
 
     读法一「0.7 × cap」：Ad = 0.35/0.5 = 0.70 h → 0.70/(2.70×0.6) = 0.4321。
     读法二「Ad = 0.8 × Aa」：0.8 × 2.32 × 0.65 / 2.70 = 0.4468。
-    现值 0.44 落在这两个读数之间（差 1.8% / 1.6%）。两种读法都表达同一件事：
-    **后移方向被刻意压低**（AD 患者优先前移、避免继续延迟）。代码未记录用哪种。
+    现值 0.44 落在这两个读数之间（差 1.8% / 1.6%）。2026-12-10 起明确记录：
+    取两读法的中点作为设计选择，不偏向任一读法。两种读法都表达同一件事：
+    **后移方向被刻意压低**（AD 患者优先前移、避免继续延迟）。
     """
 
-    # --- AD 折减（LIT, La Morgia 2016 / Herljevic 2005）---
+    # --- AD 折减（LIT 方向, La Morgia 2016 / Herljevic 2005；SET 数值）---
     ad_discount: float = 0.6
     """晶状体密度增加 + 视网膜 mRGC 减少的复合折减（SET，区间 0.5–0.7 的中值）。
 
@@ -112,8 +121,12 @@ class PRCParams:
     输出超过该值的剂量。旧声明值 `max_executable_dose = 15` 远超这个
     反解上界，本次已随 A1 收到 1.5，与 d50 匹配，见 docs/param-provenance.md F8。
 
-    来源：SET。没有文献给"相移"的 d50——Zeitzer 2000 的 ~100 lx 是褪黑素抑制
-    阈值，折算 6.5 h 暴露仅 0.65 kEDI·h，不能直接搬。敏感性分析按 0.5/1/2 扫。
+    来源：SET（取值）；LIT（形式与量级，Zeitzer 2000）。Zeitzer 2000 的
+    ~106 lx 是褪黑素抑制 ED50；该文**同时给出相移剂量-响应的半饱和**
+    119±43 lx（6.5 h 夜间暴露，按 0.6–0.9 mEDI/lx 折算约 0.5–0.7 kEDI·h），
+    与本文 1.0 kEDI·h 同量级。但那是 6.5 h 后移区、年轻健康人；短脉冲/
+    前移区的 d50 没有文献，故标 SET。旧注释断言「没有文献给相移的 d50」与
+    文献事实相反，2026-12-10 修订。敏感性分析按 0.5/1/2 扫。
     """
 
     def amplitude(self, discount: float | None = None) -> tuple[float, float]:
@@ -176,7 +189,21 @@ class AnchorParams:
     """远端温度低于此值时血管收缩饱和，动态范围塌缩，°C（CONS/SET，主线未使用）。
 
     25 °C 是外周血管已接近最大收缩、DPG 不再随核心温度变化的生理量级；
-    主线尚未读取该值，降权实现落在分支 b-thermal-saturation（PR #9）。
+    主线已读取该值（thermal.diagnose / thermal_estimate 均使用）。
+    """
+
+    thermal_direction_gate: float = 0.4
+    """方向检验门槛：夜间 DPG 均值 − 日间 DPG 均值 ≥ 0.4 °C（SET，
+    ADR-0006 备注：前两版谐波相位/相关实现翻车后，按「夜间远端相对近端
+    更暖」的生理事实定值，无一手数据）。
+
+    2026-12-10 由 thermal.py 硬编码收编入 config（参数真相源纪律）。
+    """
+
+    morning_fall_drop: float = 0.5
+    """晨降沿判定：连续三窗单调下降且累计降幅 > 0.5 °C（SET）。
+
+    2026-12-10 由 thermal.py 硬编码收编入 config（参数真相源纪律）。
     """
 
     # --- 分支权重（SET）---
@@ -217,9 +244,11 @@ class PlannerParams:
     dead_zone: tuple[float, float] = (6.7, 12.7)
     """无治疗窗，h after CBTmin（SET，**换算值**）。
 
-    由原稿「tau ∈ [8, 14]」平移 −1.3 得到：8−1.3=6.7、14−1.3=12.7。
-    换算后对应"白天不给光"：以 CBTmin 03:30 计，窗口是钟点 10:12–16:12。
-    原区间本身是生理学判断，不是文献峰值。
+    生理学判断「白天不给光」，直接以 CBTmin 为原点：以 CBTmin 03:30 计，
+    窗口是钟点 10:12–16:12。旧注释称由「tau ∈ [8, 14] 平移 −1.3」得到；
+    该换算链已随 PRC 峰位修订废止（2026-12-10），本窗口作为 SET 设定保留原值。
+    注意：Khalsa 2003 原文未观察到显著无治疗窗（dead zone），本窗口是
+    保守设定而非文献值，与原文的差异已在 docs/10-literature 引用说明中记录。
     """
     delay_to_bedtime: float = 3.0
     """后移段候选的脉冲结束时刻距就寝至少 3 h（SET，**无可靠引用**）。
@@ -266,9 +295,11 @@ class PlannerParams:
     lam: float = 0.01
     """剂量罚项，1/(kEDI·h)（SET，量纲标定）。
 
-    标定判据：让"用满单日上限的剂量"付出的代价约为单日上限的 30%。
-        15 kEDI·h × 0.01 = 0.15 h = 30% × 0.5 h
-    注意取 0.1 时罚项会主导排序，见 docs/30-validation/bias-vs-noise.md 的量纲讨论。
+    标定判据（2026-12-10 修正口径）：满剂量 1.5 kEDI·h × 0.01 = 0.015 h
+    = 3% × 0.5 h。旧判据引用已随 A1 废弃的上限 15 kEDI·h（30%）；现值下
+    罚项在候选间（剂量差 ≤ 1.5 kEDI·h）最多 0.015 h，仍弱于
+    ambiguity_margin 0.05 h，不会主导排序，故保留 0.01。
+    取 0.1 时罚项会主导排序，见 docs/30-validation/bias-vs-noise.md 的量纲讨论。
     """
     mu: float = 0.2
     """睡眠间隔罚项，1/h（SET，**可严格推出**）。
@@ -284,12 +315,15 @@ class PlannerParams:
     """
 
     # --- 偏倚稳健性（SET；本版新增，见 ADR-0003）---
-    bias_robust_width: float = 1.0
+    bias_robust_width: float = 1.2
     """可行偏倚区间宽度上限，h。超过则只做维持、不出纠正处方（SET，**可严格推出**）。
 
-    = confidence.bias_upper_by_phenotype["stable"] = 1.0。
-    含义：偏倚上界还在"稳定型"水平时才敢做纠正；一旦落入 delayed/advanced 的
-    1.5 或 fragmented 的 3.0，就只做维持。见 ADR-0003。"""
+    = 1.2 × confidence.bias_upper_by_phenotype["stable"]（1.0）。
+    1.2 倍与 consistency_gap 的 1.2×SD 判据同口径；含义：σ_tau 落入
+    「稳定型 b̂ + 0.2 h 随机项余量」内才敢做纠正。稳定型约 5 夜后
+    （σ=1.45/√5≈0.65，σ_tau≈1.19 ≤ 1.2）可进纠正档；其余分型 b̂ ≥ 1.5
+    恒落维持档。旧值 1.0 与 σ_tau ≥ b̂ ≥ 1.0 互锁，导致纠正档对全部
+    分型不可达（2026-12-10 修复，见 ADR-0003）。"""
 
 
 @dataclass(frozen=True)
@@ -307,9 +341,16 @@ class SafetyParams:
     为什么是 3：一夜缺失可能只是脱戴，两夜可能只是设备问题，三夜仍无有效数据
     就无法排除真实恶化；取 3 是与 S0 自检流程一致的保守阈值，无直接文献。
     """
-    icnirp_note: str = "最大辐照度与累积剂量参照 ICNIRP 2013 非相干可见与红外限值"
+    icnirp_note: str = (
+        "光生物安全依赖灯具 IEC 62471 认证；本系统不实现 ICNIRP 2013 "
+        "逐波长加权计算（已知缺口 4），此字段仅作提醒，不构成数值安全上限。"
+    )
     night_illuminance_cap: float = 10.0
-    """夜间照明上限，melanopic EDI（Brown 2022）。"""
+    """夜间照明上限，lx melanopic EDI（LIT, Brown 2022 睡前 3 h 档 ≤ 10 lx；
+    睡眠档 ≤ 1 lx 更严）。
+
+    用于夜间安抚光取睡前档而非睡眠档，是设计取舍，2026-12-10 起明确记录
+    （此前未写明）。注意单位是 lx（EDI），不是 kEDI。"""
 
 
 @dataclass(frozen=True)
@@ -377,7 +418,11 @@ class TargetParams:
     SET（含 LIT 成分）。推导：假设老年典型作息 22:30 就寝 / 06:30 起床，
     CBTmin 落在起床前约 3 h → 03:30。
     LIT 成分：老年相对青年 CBTmin/DLMO 前移约 1–1.5 h（Cain 2010、Kim 2014；
-    Czeisler 1992、Campbell & Dawson 1992 更早报告同一方向）。
+    Czeisler 1992、Campbell & Dawson 1992 更早报告同一方向；Cain 2010 实为
+    性别差异研究，引用错配，2026-12-10 记录，后续换 Duffy 1998/2002）。
+    注意本基线（醒前 3 h）与行为锚换算（醒前 2 h，Khalsa 2003）来源不同、
+    相差约 1 h：这是两套独立估计的未标定平移，由偏倚敏感性覆盖，
+    2026-12-10 起在决策层文档同步说明。
     未采用 LIT 直接值的原因：文献绝对钟点随受控作息而异（Duffy 1998），
     与居家场景不可直接比，故锚在作息假设上。
     """
@@ -403,6 +448,31 @@ class TargetParams:
 
 
 @dataclass(frozen=True)
+class EKFParams:
+    """门控 EKF 的噪声与先验参数（SET，无外部标定）。
+
+    2026-12-10 由 ekf.py 硬编码收编入 config（参数真相源纪律，
+    docs/40-safety）。噪声参数决定后验区间宽度，是 B3 覆盖率的上游输入，
+    必须可被敏感性分析点名；此前它们散落在 GatedEKF 的类默认值里。
+    """
+
+    q_theta: float = 0.01
+    """acrophase 漂移过程噪声，小时/√h（SET）。"""
+    q_amp: float = 1e-5
+    """振幅过程噪声，默认极小（基线先验固定 A，SET）。"""
+    q_base: float = 1e-5
+    """基线过程噪声，默认极小（基线先验固定 B，SET）。"""
+    r_obs: float = 0.05
+    """观测噪声方差（SET）。"""
+    p0_theta: float = 0.25
+    """相位初始方差（SET；单通道观测无法同时辨识 θ/A/B，θ 放得较大）。"""
+    p0_amp: float = 1e-6
+    """振幅初始方差（SET，见 p0_theta 说明）。"""
+    p0_base: float = 1e-6
+    """基线初始方差（SET，见 p0_theta 说明）。"""
+
+
+@dataclass(frozen=True)
 class AppConfig:
     prc: PRCParams = field(default_factory=PRCParams)
     anchor: AnchorParams = field(default_factory=AnchorParams)
@@ -410,6 +480,7 @@ class AppConfig:
     target: TargetParams = field(default_factory=TargetParams)
     safety: SafetyParams = field(default_factory=SafetyParams)
     confidence: ConfidenceParams = field(default_factory=ConfidenceParams)
+    ekf: EKFParams = field(default_factory=EKFParams)
 
     def to_dict(self) -> dict[str, Any]:
         """给 UI 与 JSON 输出用的可序列化视图。"""
