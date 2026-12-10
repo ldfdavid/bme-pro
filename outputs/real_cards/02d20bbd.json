@@ -35,15 +35,15 @@
   },
   "degradation": {
     "level": "safe",
-    "note": "σ_tau = 3.01 h，进入安全模式：冻结处方，缺失率 4%（仅记录，不触发降级）",
+    "note": "σ_tau = 3.013 h，进入安全模式：冻结处方，缺失率 4%（仅记录，不触发降级）",
     "missing_rate": 0.037,
     "freeze_triggers": [
-      "σ_tau = 3.01 h"
+      "σ_tau = 3.013 h"
     ]
   },
   "plan": {
     "give_light": false,
-    "reason": "安全模式：σ_tau = 3.01 h，冻结处方、保留监测",
+    "reason": "安全模式：σ_tau = 3.013 h，冻结处方、保留监测",
     "clock": null,
     "dose_kedi_h": null,
     "duration_min": null,

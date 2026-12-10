@@ -26,9 +26,9 @@ grep -rn "https\?://" ui/ --include=*.html --include=*.js | grep -v "^\s*//" || 
 ## 复现命令
 
 ```bash
-uv run python scripts/export_ui.py --tendency early --scenario delayed
+uv run python scripts/export_ui.py --target demo --tendency early --scenario delayed
 node ui/check_logic.js
 ```
 
-演示载荷是 `--tendency early --scenario delayed`：显式指定演示用强制分型，
+演示载荷是 `--target demo --tendency early --scenario delayed`：显式指定演示用强制分型，
 真实数据路径（`scripts/plan_real.py`）没有 `--scenario`，分型只能由数据得出。

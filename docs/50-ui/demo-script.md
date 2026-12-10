@@ -16,8 +16,9 @@
 
 ## 卡壳时的处置
 
-- 页面没数据 → 重跑 `uv run python scripts/export_ui.py --tendency early --scenario delayed`，
-  确认 `ui/sample_plan.js` 已刷新。
+- 页面没数据 → 重跑 `uv run python scripts/export_ui.py --target demo --tendency early --scenario delayed`，
+  确认 `ui/demo/today/plan.js` 已刷新（`ui/demo/today/index.html` 读的是这份载荷，
+  不是总站的 `ui/sample_plan.js`）。
 - 校验不弹结果 → 先跑 `node ui/check_logic.js`（本机需 Node，属人工步骤），全过再演示。
 - 浏览器拦截 `file://` 的 JSON → 说明本来就不 fetch JSON，用的是全局变量，
   把 `ui/sample_plan.js` 指给对方看即可，不要现场改协议。

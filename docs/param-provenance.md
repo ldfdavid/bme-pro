@@ -164,7 +164,8 @@
 ### F7 老年相位文献尚未进矩阵
 
 目标基线引用的 Cain 2010、Kim 2014、Czeisler 1992、Campbell & Dawson 1992、Duffy 1998
-均未进 `docs/10-literature/matrix.md`，`refs.bib` 也还没建。
+均未进 `docs/10-literature/matrix.md`；`refs.bib` 已于 2026-12-10 建成 19 条
+（见 `docs/10-literature/refs.bib`），但同样未收录这五条。
 在此之前，这些值只能停在"SET（含 LIT 成分）"。
 
 ### F8 `d50` 偏大，已按短处方校准下调 3.0 → 1.0（本轮已处理）
@@ -191,7 +192,7 @@ Zeitzer 2000 同时给出相移剂量-响应半饱和 119±43 lx（6.5 h 夜间�
 | P0 | F4 `delay_to_bedtime` 的 Brown 引用——**已完成撤除**，剩核源 | D 核文 |
 | P1 | ~~F1 三个死参数~~ —— **已完成：删除 3 个、保留 `distal_saturation`（等 PR #9）** | A |
 | P1 | F5 修正 `bias_upper_by_phenotype` 的表述——**已完成改写** | A |
-| P1 | F7 把五条老年节律文献补进 matrix + refs.bib | D |
+| P1 | F7 把五条老年节律文献补进 `matrix.md` 与 `refs.bib`（后者已建、缺这五条） | D |
 | P2 | ~~F3 在报告里补换算说明~~ —— **已完成（2026-12-10）：换算链废止，峰位改为 Khalsa 原文 CBTmin 坐标 4.05 / 19.38，见 ADR-0002 修订** | A |
 | P2 | F6 记录两个 scale 不对称的理由，或改成对称 | A |
 
@@ -244,7 +245,7 @@ Zeitzer 2000 同时给出相移剂量-响应半饱和 119±43 lx（6.5 h 夜间�
 | 参数 | 现值 | 为什么取这个值 |
 |---|---|---|
 | `prc.sigma` | 2.0 | 控制两峰重叠。取 2.0 时前移峰（4.05）在 CBTmin 处衰减到 exp(−4.05²/8)≈0.13 个峰高、后移峰（19.38）只剩 4e−21 量级，"凌晨禁光"因此不必额外加约束。改它要先拟合 Khalsa 原始 PRC 的半高宽 |
-| `prc.window_sigma` | 1.0 | **定义性参数**：它单独决定禁光半径（A1）。取 1.0 的含义是"距 CBTmin 1 h 处保留 61% 相移能力、2 h 处保留 86%" |
+| `prc.window_sigma` | 1.0 | **定义性参数**：它单独决定禁光半径（A1）。窗函数 w(d) = 1 − exp(−d²/2σw²)，取 σw = 1.0 时 w(1) ≈ 39%、w(2) ≈ 86%（旧版混用 exp 与 1−exp，写成「保留 61%」，2026-12-10 与 `config.py` 统一为 w 本身） |
 | `prc.d50` | 1.0 | 按短处方 2.5 klx×30 min 校准：`K(1.25)=1.25/2.25=0.556`，×0.9048 = 0.503 h ≈ 单日上限。旧值 3.0 让同一处方只给 0.27 h（详见 D 节） |
 | `prc.ad_discount` | 0.6 | 区间 0.5–0.7 的中值。文献只给方向（mRGC 丢失、老年反应下降），无人给 0.6；两端都无一手数据，居中不偏向 |
 | `anchor.sigma_thermal` | 0.6 | 必须显著小于行为锚 1.45 h，否则"加温度通道提高精度"的立论不成立；取 41% 是给 DPG 差分平滑留的定性余量。待试点替换 |
@@ -341,3 +342,39 @@ Get-ChildItem src/adlight -Recurse -Filter *.py |
 # 全量测试（改动后必须全绿）
 uv run python -m unittest discover -s tests -t tests
 ```
+
+## 十二、2026-12-10 分支参数变更清单（历史提交合规补记）
+
+`81a30cb` 改了 3 个参数值、1 处安全说明文案与多处注释口径，并新增 9 个参数。
+提交说明已列主要项，
+但没有按 AGENTS.md 铁律 4 逐项给出「参数名 / 旧值 / 新值 / 来源」。已推送的提交
+不能重写（仓库破坏性操作红线），故在此补记，作为该提交的可复核附件。
+
+改值（3 项数值 + 1 处文案）：
+
+| 参数 | 旧值 | 新值 | 来源 |
+|---|---|---|---|
+| `prc.advance_peak` | 3.7 | 4.05 | LIT（Khalsa 2003 原文相位） |
+| `prc.delay_peak` | 16.2 | 19.38 | LIT（Khalsa 2003 原文相位） |
+| `planner.bias_robust_width` | 1.0 | 1.2 | SET（= 1.2 × stable b̂，修复纠正档互锁） |
+| `safety.icnirp_note` | 旧表述 | 依赖灯具 IEC 62471 认证的如实表述 | CONS（安全说明，非数值） |
+
+新增 9 项（全部 SET，由层内硬编码收编进参数真相源）：
+
+| 参数 | 值 | 原位置 / 用途 |
+|---|---|---|
+| `anchor.thermal_direction_gate` | 0.4 | `thermal.py` 硬编码；夜间−日间 DPG 方向检验门槛 |
+| `anchor.morning_fall_drop` | 0.5 | `thermal.py` 硬编码；晨降沿累计降幅门槛 |
+| `ekf.q_theta` | 0.01 | `ekf.py` 类默认值；acrophase 漂移过程噪声 |
+| `ekf.q_amp` | 1e-5 | 同上；振幅过程噪声 |
+| `ekf.q_base` | 1e-5 | 同上；基线过程噪声 |
+| `ekf.r_obs` | 0.05 | 同上；观测噪声方差 |
+| `ekf.p0_theta` | 0.25 | 同上；相位初始方差 |
+| `ekf.p0_amp` | 1e-6 | 同上；振幅初始方差 |
+| `ekf.p0_base` | 1e-6 | 同上；基线初始方差 |
+
+同批还新增 `adlight.circular` 圆周统计单一实现源，替换 `anchors.py` /
+`planner.py` 两份不一致实现（架构改动，见 ADR-0002 修订）。
+
+跨层问题：`81a30cb`、`c410f9d`、`965fc8b`、`c9f4bd7` 均跨 3–4 层，与铁律 6
+「一个 PR 只动一个层」冲突；已推送历史不重写，后续 PR 按层拆分。

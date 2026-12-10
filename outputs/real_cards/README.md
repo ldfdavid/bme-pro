@@ -37,7 +37,7 @@ uv run python scripts/plan_real.py \
 ## 三例实际走到的出口
 
 安全冻结（`02d20bbd`，σ_tau = 3.01 h ≥ 3.0）、给光（`031b4af5` 与 `0b918943`）。
-`031b4af5` 在 reduced 降级后（σ_tau = 1.51 h ≥ 1.2）按 maintenance 上限给
+`031b4af5` 在 reduced 降级后（σ_tau = 1.51 h > 1.2 h）按 maintenance 上限给
 −0.25 h（0.382 kEDI·h，11:20–11:50）；`0b918943` 的 σ_tau = 1.01 h < 1.2 h，
 回到 normal 档，按正常单日上限给 −0.50 h（1.238 kEDI·h，08:32–09:02）。
 `ambiguity_margin` 的「主动弃权」分支在本三例中**没有**触发：它要求最优候选

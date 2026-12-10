@@ -38,8 +38,9 @@
 uv sync                                               # 首次：按 .python-version + uv.lock 建环境
 uv run python -m adlight.cli plan --demo               # 生成次日方案（合成数据）
 uv run python -m adlight.cli plan --demo --no-thermal  # 对照：只用行为锚
-uv run python scripts/export_ui.py --tendency early --scenario delayed  # 刷新 UI 演示样例
-uv run python -m unittest discover -s tests -t tests   # 222 项测试
+uv run python scripts/export_ui.py --tendency early --scenario delayed         # 刷新总站样本 ui/sample_plan.*
+uv run python scripts/export_ui.py --target demo --tendency early --scenario delayed  # 刷新控制面板 ui/demo/today/plan.*
+uv run python -m unittest discover -s tests -t tests   # 233 项测试
 ```
 
 Mac / Windows 统一用 uv，详见 [`docs/dev-env.md`](docs/dev-env.md)。
@@ -70,10 +71,12 @@ CBTmin    03:30  σ = 0.82 h  (fused)
 e(n) = sqrt(b² + σ²/n)        n → ∞ 时 e → b
 ```
 
-- 偏倚小（b ≲ 0.4 h，行为锚口径 σ = 1.45）时 3 夜可把峰顶幅度损失压到 10% 以下；
-  温度锚（σ = 0.6）时放宽到 b ≲ 0.7 h
-- 偏倚大（b ≥ 0.918 h，= √(−8·ln 0.9)）时**任何夜数都达不到 10%**
-- 因此"≥7 夜才能定型"只在 b ≲ 1.7 h 时划算；b 未知时，任何"需要多少夜"的规定都是拍脑袋
+- 10% 损失线是 e = √(b² + σ²/n) ≤ 0.918 h（= √(−8·ln 0.9)）；3 夜时行为锚
+  （σ = 1.45）要求 b ≤ 0.377 h，温度锚（σ = 0.6）要求 b ≤ 0.850 h
+- 偏倚超过 0.918 h 时**任何夜数都达不到 10%**
+- 另一条判据「随机项贡献 ≤ 5%」给出 n* = 9σ²/b²（σ = 1.45 时 b = 1.5 h → 8.4 夜、
+  b = 2.0 h → 4.7 夜）；它和 10% 损失线不是同一条，不能互相推。b 未知时，
+  任何"需要多少夜"的规定都是拍脑袋
 
 完整的 7×5 误差表和推导见 [`docs/30-validation/bias-vs-noise.md`](docs/30-validation/bias-vs-noise.md)。
 系统对这件事的处理方式不是"装作没有"，而是：

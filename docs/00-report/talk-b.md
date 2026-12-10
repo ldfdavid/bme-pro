@@ -27,8 +27,7 @@
 生成命令与 commit 在 `outputs/README.md`。
 
 **（4:00–5:00）主张：交付前跑机械检查。**
-`uv run python -m unittest discover -s tests -t tests`（158 项全绿；旧值 156 已更正，
-最终值由组长收尾统一）+
+`uv run python -m unittest discover -s tests -t tests`（233 项全绿）+
 `node ui/check_logic.js` + `scripts/check_delivery.py`（链接/图片/代码块/数值断言）。
 样例 reason 里的实际目标必须等于 `target_shift`，否则就是文档与代码不同步。
 
