@@ -1,283 +1,298 @@
-:root {
-  --bg: #f7f8fa;
-  --card: #ffffff;
-  --ink: #111827;
-  --ink-2: #4b5563;
-  --ink-3: #9ca3af;
-  --line: #e5e7eb;
-  --blue: #1d4ed8;
-  --amber: #b45309;
-  --green: #047857;
-  --red: #b91c1c;
-  --radius: 14px;
+/* 照护者操作台样式（ui/index.html 内嵌「操作台 / CONSOLE」一节使用）。
+ *
+ * 与 ea87bc8 时代的独立页不同，本节现在嵌在总站外壳里：外壳样式在
+ * assets/site.css（深色 #0a0c10）。为避免冲突，本文件**只写
+ * `.caregiver-console` 作用域内的规则**，不写 body / main / footer 等
+ * 全局选择器；与 site.css 重名的类（.legend / .anchor-row / .cell /
+ * .bias 等）一律用更高特异性的作用域选择器覆盖。
+ *
+ * 无障碍口径（2026-12-10）：
+ *   - 正文字号下限 13px（对照护者友好）；
+ *   - 弱化文字颜色对比度 ≥ 4.5:1（不沿用 #717780 这类不足 4.5:1 的颜色）；
+ *   - :focus-visible 保留可见轮廓（Firefox 键盘焦点可见），不写 outline:none。
+ */
+
+.caregiver-console {
+  --cc-bg: #0a0c10;
+  --cc-card: #12151c;
+  --cc-ink: #e8eaee;   /* 正文，对比度 ≈ 15:1 */
+  --cc-ink-2: #b6bcc7; /* 次级文字，对比度 ≈ 8.7:1 */
+  --cc-ink-3: #8f96a3; /* 弱化文字，对比度 ≈ 6.5:1（≥4.5:1） */
+  --cc-line: rgba(237, 234, 228, 0.14);
+  --cc-amber: #e0a250;
+  --cc-blue: #7aa2ff;
+  --cc-ok: #6fe3b0;
+  --cc-warn: #f3c26b;
+  --cc-stop: #ff8f86;
 }
 
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.topbar {
+.caregiver-console .cc-meta {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
-  padding: 18px 28px;
-  background: #0f172a;
-  color: #f8fafc;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 4px 0 18px;
 }
-
-.brand { display: flex; align-items: center; gap: 14px; }
-.brand h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .2px; }
-.brand .sub { margin: 2px 0 0; font-size: 12px; color: #94a3b8; }
-.dot {
-  width: 10px; height: 10px; border-radius: 50%;
-  background: #22d3ee; box-shadow: 0 0 0 6px rgba(34, 211, 238, .15);
+.caregiver-console .cc-sub { color: var(--cc-ink-2); font-size: 13px; }
+.caregiver-console .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+.caregiver-console .badge {
+  font-size: 13px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(237, 234, 228, 0.25);
+  color: var(--cc-ink);
 }
+.caregiver-console .badge.ok { border-color: var(--cc-ok); color: var(--cc-ok); }
+.caregiver-console .badge.warn { border-color: var(--cc-warn); color: var(--cc-warn); }
+.caregiver-console .badge.stop { border-color: var(--cc-stop); color: var(--cc-stop); }
 
-.badges { display: flex; gap: 8px; flex-wrap: wrap; }
-.badge {
-  font-size: 12px; padding: 3px 10px; border-radius: 999px;
-  border: 1px solid rgba(248, 250, 252, .25); color: #e2e8f0;
-}
-.badge.ok { border-color: #34d399; color: #6ee7b7; }
-.badge.warn { border-color: #fbbf24; color: #fcd34d; }
-.badge.stop { border-color: #f87171; color: #fca5a5; }
-
-main {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 24px 20px 8px;
-  display: grid;
-  gap: 18px;
-}
-
-.card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+/* ------------------------------------------------------------ 卡片容器 */
+.caregiver-console .cc-card {
+  margin-top: 22px;
+  background: var(--cc-card);
+  border: 1px solid var(--cc-line);
+  border-radius: 10px;
   padding: 18px 20px;
 }
-.card-head h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
-.card-head .hint { margin: 0 0 12px; font-size: 12px; color: var(--ink-2); }
+.caregiver-console .cc-card-head h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--cc-ink); }
+.caregiver-console .cc-card-head .cc-hint { margin: 0 0 12px; font-size: 13px; color: var(--cc-ink-3); }
 
-/* hero */
-.hero {
+/* ------------------------------------------------------------ 今日卡片 */
+.caregiver-console .cc-hero {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
   gap: 18px;
 }
-.hero-card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-left: 5px solid var(--blue);
-  border-radius: var(--radius);
+.caregiver-console .cc-hero .hero-card {
+  background: var(--cc-card);
+  border: 1px solid var(--cc-line);
+  border-left: 5px solid var(--cc-blue);
+  border-radius: 10px;
   padding: 20px 22px;
 }
-.hero-card.no-light { border-left-color: var(--ink-3); }
-.hero-card.verdict { display: flex; flex-direction: column; gap: 6px; }
-.verdict .label { font-size: 12px; color: var(--ink-2); letter-spacing: .06em; }
-.verdict .big { font-size: 30px; font-weight: 700; letter-spacing: -.5px; }
-.verdict .big.off { color: var(--ink-2); }
-.verdict .reason { font-size: 13px; color: var(--ink-2); }
+.caregiver-console .cc-hero .hero-card.no-light { border-left-color: var(--cc-ink-3); }
+.caregiver-console .cc-hero .verdict { display: flex; flex-direction: column; gap: 6px; }
+.caregiver-console .cc-hero .verdict .label { font-size: 13px; color: var(--cc-ink-2); letter-spacing: 0.06em; }
+.caregiver-console .cc-hero .verdict .big { font-size: 30px; font-weight: 700; letter-spacing: -0.5px; color: var(--cc-ink); }
+.caregiver-console .cc-hero .verdict .big.off { color: var(--cc-ink-2); }
+.caregiver-console .cc-hero .verdict .reason { font-size: 13.5px; color: var(--cc-ink-2); }
 
-.kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin-top: 14px; }
-.kv div { border-top: 1px dashed var(--line); padding-top: 8px; }
-.kv .k { font-size: 12px; color: var(--ink-2); }
-.kv .v { font-size: 15px; font-weight: 600; }
-.kv .v small { font-weight: 400; color: var(--ink-2); }
+.caregiver-console .cc-hero .kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin-top: 14px; }
+.caregiver-console .cc-hero .kv div { border-top: 1px dashed var(--cc-line); padding-top: 8px; }
+.caregiver-console .cc-hero .kv .k { font-size: 13px; color: var(--cc-ink-3); }
+.caregiver-console .cc-hero .kv .v { font-size: 15px; font-weight: 600; color: var(--cc-ink); }
+.caregiver-console .cc-hero .kv .v small { font-weight: 400; color: var(--cc-ink-2); }
 
-.patho {
-  background: var(--card); border: 1px solid var(--line);
-  border-radius: var(--radius); padding: 20px 22px;
+.caregiver-console .cc-hero .patho {
+  background: var(--cc-card);
+  border: 1px solid var(--cc-line);
+  border-radius: 10px;
+  padding: 20px 22px;
 }
-.patho h3 { margin: 0 0 6px; font-size: 15px; }
-.patho .pill {
-  display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 999px;
-  background: #eef2ff; color: #3730a3; margin-bottom: 10px;
+.caregiver-console .cc-hero .patho h3 { margin: 0 0 6px; font-size: 15px; color: var(--cc-ink); }
+.caregiver-console .cc-hero .patho .pill {
+  display: inline-block;
+  font-size: 13px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(122, 162, 255, 0.12);
+  color: #a9c2ff;
+  margin-bottom: 10px;
 }
-.patho ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
+.caregiver-console .cc-hero .patho ul { margin: 8px 0 0; padding-left: 18px; color: var(--cc-ink-2); font-size: 13.5px; }
 
-/* chart */
-.chart svg { width: 100%; height: auto; display: block; }
+/* ------------------------------------------------------------ PRC 图 */
+.caregiver-console .cc-chart svg { width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--cc-line); }
 
-/* anchors */
-.anchors { display: grid; gap: 10px; }
-.anchor-row {
-  display: grid; grid-template-columns: 92px 92px 1fr auto;
-  gap: 12px; align-items: baseline;
-  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+/* ------------------------------------------------------------ 锚点 */
+.caregiver-console .anchors { display: grid; gap: 10px; }
+.caregiver-console .anchor-row {
+  display: grid;
+  grid-template-columns: 92px 92px 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 12px;
+  border: 1px solid var(--cc-line);
+  border-radius: 10px;
 }
-.anchor-row.fused { background: #f8fafc; border-color: #cbd5e1; }
-.anchor-row .who { font-weight: 600; }
-.anchor-row .val { font-variant-numeric: tabular-nums; font-weight: 600; }
-.anchor-row .method { color: var(--ink-2); font-size: 12.5px; }
-.anchor-row .sig { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.caregiver-console .anchor-row.fused { background: rgba(237, 234, 228, 0.04); border-color: rgba(237, 234, 228, 0.22); }
+.caregiver-console .anchor-row .who { font-weight: 600; color: var(--cc-ink); }
+.caregiver-console .anchor-row .val { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--cc-ink); }
+.caregiver-console .anchor-row .method { color: var(--cc-ink-2); font-size: 13px; }
+.caregiver-console .anchor-row .sig { color: var(--cc-ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
 
-/* bias */
-.bias .grid { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 6px; }
-.bias .cell {
-  border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center;
+/* ------------------------------------------------------------ 偏倚敏感性 */
+.caregiver-console .cc-bias { display: block; }
+.caregiver-console .cc-bias .grid { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 6px; }
+.caregiver-console .cc-bias .cell {
+  border: 1px solid var(--cc-line);
+  border-radius: 10px;
+  padding: 8px 6px;
+  text-align: center;
 }
-.bias .cell .b { font-size: 11px; color: var(--ink-2); }
-.bias .cell .c { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.bias .cell .s { font-size: 11px; color: var(--ink-3); }
-.bias .cell.base { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
-.bias .cell.off { background: #f9fafb; color: var(--ink-3); }
-.bias .legend { margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+.caregiver-console .cc-bias .cell .b { font-size: 13px; color: var(--cc-ink-3); }
+.caregiver-console .cc-bias .cell .c { font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--cc-ink); }
+.caregiver-console .cc-bias .cell .s { font-size: 13px; color: var(--cc-ink-3); }
+.caregiver-console .cc-bias .cell.base { border-color: var(--cc-blue); box-shadow: inset 0 0 0 1px var(--cc-blue); }
+.caregiver-console .cc-bias .cell.off { background: rgba(237, 234, 228, 0.03); color: var(--cc-ink-3); }
+.caregiver-console .cc-bias .legend { margin-top: 10px; font-size: 13px; color: var(--cc-ink-2); display: block; font-family: inherit; }
 
-/* budget */
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
-th:first-child, td:first-child { text-align: left; }
-thead th { color: var(--ink-2); font-weight: 500; font-size: 12px; }
-.message {
-  margin-top: 12px; padding: 10px 12px; border-radius: 10px;
-  background: #fffbeb; border: 1px solid #fde68a; color: #78350f; font-size: 13px;
-}
-
-/* constraints */
-.constraints ul { margin: 0; padding-left: 18px; }
-.constraints li { margin: 4px 0; color: var(--ink-2); font-size: 13px; }
-.constraints li b { color: var(--ink); }
-
-footer {
-  max-width: 1180px; margin: 0 auto; padding: 8px 20px 28px;
-  color: var(--ink-3); font-size: 12px;
-}
-
-@media (max-width: 860px) {
-  .hero { grid-template-columns: 1fr; }
-  .bias .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .anchor-row { grid-template-columns: 1fr 1fr; }
+/* ------------------------------------------------------------ 预算表 */
+.caregiver-console table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.caregiver-console th, .caregiver-console td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--cc-line); font-size: 13.5px; color: var(--cc-ink); }
+.caregiver-console th:first-child, .caregiver-console td:first-child { text-align: left; }
+.caregiver-console thead th { color: var(--cc-ink-3); font-weight: 500; font-size: 13px; }
+.caregiver-console .message {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(224, 162, 80, 0.08);
+  border: 1px solid rgba(224, 162, 80, 0.35);
+  color: #f0c98a;
+  font-size: 13.5px;
 }
 
-/* ===== 照护者操作台 ===== */
-.console-grid {
+/* ------------------------------------------------------------ 约束 */
+.caregiver-console .cc-constraints ul { margin: 0; padding-left: 18px; }
+.caregiver-console .cc-constraints li { margin: 4px 0; color: var(--cc-ink-2); font-size: 13.5px; }
+.caregiver-console .cc-constraints li b { color: var(--cc-ink); }
+
+/* ------------------------------------------------------------ 操作台表单 */
+.caregiver-console .console-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
-.cform {
-  border: 1px solid var(--line);
+.caregiver-console .cform {
+  border: 1px solid var(--cc-line);
   border-radius: 12px;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: #fcfcfd;
+  background: rgba(255, 255, 255, 0.02);
 }
-.cform h3 {
+.caregiver-console .cform h3 {
   margin: 0 0 2px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--cc-ink-2);
 }
-.cform label {
+.caregiver-console .cform label {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12.5px;
-  color: var(--ink-2);
+  font-size: 13px;
+  color: var(--cc-ink-2);
 }
-.cform label.chk {
+.caregiver-console .cform label.chk {
   flex-direction: row;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  color: var(--ink);
+  font-size: 13.5px;
+  color: var(--cc-ink);
 }
-.cform input[type="number"],
-.cform input[type="text"],
-.cform input[type="time"],
-.cform select {
+.caregiver-console .cform input[type="number"],
+.caregiver-console .cform input[type="text"],
+.caregiver-console .cform input[type="time"],
+.caregiver-console .cform select {
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   padding: 6px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--cc-line);
   border-radius: 8px;
-  background: #fff;
-  color: var(--ink);
+  background: #0d1017;
+  color: var(--cc-ink);
 }
-.cform input[type="checkbox"] {
+.caregiver-console .cform input[type="checkbox"] {
   width: 15px;
   height: 15px;
-  accent-color: var(--blue);
+  accent-color: var(--cc-blue);
 }
-.cnote {
-  font-size: 12px;
-  color: var(--ink-3);
+.caregiver-console .cnote {
+  font-size: 13px;
+  color: var(--cc-ink-3);
   margin: 0;
   line-height: 1.45;
 }
 
-.console-report {
+/* ------------------------------------------------------------ 校验报告 */
+.caregiver-console .console-report {
   margin-top: 16px;
-  border-top: 1px dashed var(--line);
+  border-top: 1px dashed var(--cc-line);
   padding-top: 12px;
   display: grid;
   gap: 8px;
 }
-.cr-row {
+.caregiver-console .cr-row {
   display: grid;
   grid-template-columns: 88px 1fr;
   gap: 12px;
   align-items: start;
-  font-size: 13px;
+  font-size: 13.5px;
 }
-.cr-k { color: var(--ink-2); font-size: 12.5px; }
-.cr-v { color: var(--ink); font-variant-numeric: tabular-nums; }
-.cr-v.bad { color: var(--red); }
-.cr-v.warnv { color: var(--amber); }
-.cr-list { margin: 0; padding-left: 16px; display: grid; gap: 3px; }
-.cr-list li { font-size: 12.5px; }
-.cr-list li.block { color: var(--red); }
-.cr-list li.warn { color: var(--amber); }
-.cr-list li.ok { color: var(--green); }
-.cr-verdict {
+.caregiver-console .cr-k { color: var(--cc-ink-3); font-size: 13px; }
+.caregiver-console .cr-v { color: var(--cc-ink); font-variant-numeric: tabular-nums; }
+.caregiver-console .cr-v.bad { color: var(--cc-stop); }
+.caregiver-console .cr-v.warnv { color: var(--cc-warn); }
+.caregiver-console .cr-list { margin: 0; padding-left: 16px; display: grid; gap: 3px; }
+.caregiver-console .cr-list li { font-size: 13px; }
+.caregiver-console .cr-list li.block { color: var(--cc-stop); }
+.caregiver-console .cr-list li.warn { color: var(--cc-warn); }
+.caregiver-console .cr-list li.ok { color: var(--cc-ok); }
+.caregiver-console .cr-verdict {
   margin-top: 4px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #f8fafc;
-  border: 1px solid var(--line);
-  font-size: 13px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--cc-line);
+  font-size: 13.5px;
+  color: var(--cc-ink);
 }
-.cr-verdict .bad { color: var(--red); font-weight: 600; }
-.cr-verdict .good { color: var(--green); font-weight: 600; }
-.cr-verdict .neutral { color: var(--ink-2); font-weight: 600; }
+.caregiver-console .cr-verdict .bad { color: var(--cc-stop); font-weight: 600; }
+.caregiver-console .cr-verdict .good { color: var(--cc-ok); font-weight: 600; }
+.caregiver-console .cr-verdict .neutral { color: var(--cc-ink-2); font-weight: 600; }
 
-.console-actions {
+/* ------------------------------------------------------------ 操作按钮 */
+.caregiver-console .console-actions {
   margin-top: 14px;
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
 }
-.btn {
+.caregiver-console .btn {
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   padding: 7px 14px;
   border-radius: 9px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--ink);
+  border: 1px solid var(--cc-line);
+  background: #171b24;
+  color: var(--cc-ink);
   cursor: pointer;
 }
-.btn:hover { background: #f3f4f6; }
-.btn.primary {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #fff;
+.caregiver-console .btn:hover { background: #1d222d; }
+.caregiver-console .btn.primary {
+  background: var(--cc-blue);
+  border-color: var(--cc-blue);
+  color: #0a0c10;
+  font-weight: 600;
 }
-.btn.primary:hover { background: #1e40af; }
-.btn:disabled { opacity: .5; cursor: not-allowed; }
+.caregiver-console .btn.primary:hover { background: #8fb1ff; }
+.caregiver-console .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* 键盘焦点：可见轮廓，不删 outline（Firefox :focus-visible 必须能看到） */
+.caregiver-console :focus-visible {
+  outline: 2px solid var(--cc-amber);
+  outline-offset: 2px;
+}
+
+.caregiver-console .cc-foot-note { margin: 18px 2px 0; font-size: 13px; color: var(--cc-ink-3); }
 
 @media (max-width: 980px) {
-  .console-grid { grid-template-columns: 1fr; }
+  .caregiver-console .console-grid { grid-template-columns: 1fr; }
+  .caregiver-console .cc-hero { grid-template-columns: 1fr; }
+  .caregiver-console .cc-bias .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .caregiver-console .anchor-row { grid-template-columns: 1fr 1fr; }
 }

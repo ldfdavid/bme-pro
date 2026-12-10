@@ -8,6 +8,7 @@
 <meta name="color-scheme" content="dark">
 <script>document.documentElement.classList.add('js')</script>
 <link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="styles.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0c10'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e0a250' stroke-width='2' stroke-dasharray='28 8'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%23e0a250'/%3E%3C/svg%3E">
 </head>
 <body data-page="home">
@@ -64,13 +65,13 @@
 
         <figure class="hero-fig">
           <img src="assets/fig-dial.svg" width="360" height="360"
-               alt="24 小时相位盘：睡眠中点 03:00，晨间前移窗 04–10 时，日间无治疗窗 11–17 时，傍晚后移窗 18–01 时">
+               alt="24 小时相位盘：CBTmin 原点 03:30，前移窗 05:12–10:12 时（τ 1.7–6.7 h），无治疗窗 10:12–16:12 时（τ 6.7–12.7 h），后移窗 16:12–01:48 时（τ 12.7–22.3 h）">
           <figcaption>
-            24 h 相位盘 · τ = 0 取睡眠中点 03:00
+            24 h 相位盘 · τ = 0 取 CBTmin 03:30
             <span class="lg">
-              <span><i class="swatch b"></i>前移窗 04–10</span>
-              <span><i class="swatch g"></i>无治疗窗 11–17</span>
-              <span><i class="swatch a"></i>后移窗 18–01</span>
+              <span><i class="swatch b"></i>前移窗 05:12–10:12</span>
+              <span><i class="swatch g"></i>无治疗窗 10:12–16:12</span>
+              <span><i class="swatch a"></i>后移窗 16:12–01:48</span>
             </span>
           </figcaption>
         </figure>
@@ -87,7 +88,7 @@
         </div>
         <div class="kpi">
           <div class="v">≤ 0.5<small>h</small></div>
-          <div class="k">单日相移硬上限<br>超 0.8 倍阈值转维持模式</div>
+          <div class="k">单日相移硬上限<br>σ_tau &gt; 1.2 h 转维持档，上限压到 0.25 h</div>
         </div>
       </div>
     </div>
@@ -185,6 +186,128 @@
     </div>
   </section>
 
+  <!-- ========================================================== 照护者操作台（原型，内嵌总站）
+       ea87bc8 曾加载 sample_plan.js / app.js / interaction.js / styles.css，
+       后随整站改版撤下；本次按原顺序接回，样式限定在 .caregiver-console 作用域，
+       与 site.css 外壳共存。 -->
+  <section class="sec caregiver-console" id="caregiver-console">
+    <div class="wrap">
+      <header class="sec-head rv">
+        <span class="sec-idx">操作台 / CONSOLE</span>
+        <h2>照护者操作台</h2>
+        <p class="sec-sub">录入患者状态、用药变化，或直接下达给光指令。输入只存在本机浏览器，不会上传；导出后会得到一份 JSON，供后端重算方案。数据由 <span class="mono">scripts/export_ui.py</span> 生成（<span class="mono">sample_plan.js</span>），合成数据仅作管线与下限验证。</p>
+      </header>
+
+      <div class="cc-meta">
+        <span class="cc-sub" id="subtitle">加载中…</span>
+        <span class="badges" id="badges"></span>
+      </div>
+
+      <div class="cc-hero" id="hero"></div>
+
+      <section class="cc-card">
+        <div class="cc-card-head">
+          <h3>① 患者状态 · ② 用药变化 · ③ 手动给光指令</h3>
+          <p class="cc-hint">输入只存在本机浏览器，不会上传；导出后会得到一份 JSON，供后端重算方案。</p>
+        </div>
+
+        <div class="console-grid">
+          <form class="cform" id="formState" autocomplete="off">
+            <h3>患者状态</h3>
+            <label>昨夜睡眠时长（h）<input type="number" id="inSleep" min="0" max="14" step="0.5" value="7.5"></label>
+            <label>夜间觉醒次数<input type="number" id="inAwaken" min="0" max="40" step="1" value="6"></label>
+            <label>日间嗜睡（0–10）<input type="number" id="inSleepy" min="0" max="10" step="1" value="4"></label>
+            <label>傍晚激越
+              <select id="inAgitation">
+                <option value="none">无</option>
+                <option value="mild">轻度</option>
+                <option value="moderate">中度</option>
+                <option value="severe">重度</option>
+              </select>
+            </label>
+            <label class="chk"><input type="checkbox" id="inNightEvent"> 昨夜有离床 / 跌倒</label>
+          </form>
+
+          <form class="cform" id="formMed" autocomplete="off">
+            <h3>用药变化</h3>
+            <label class="chk"><input type="checkbox" id="inSedative"> 新增或加量镇静催眠药</label>
+            <label class="chk"><input type="checkbox" id="inBeta"> 使用 β 阻滞剂</label>
+            <label class="chk"><input type="checkbox" id="inAntipsych"> 调整抗精神病药</label>
+            <label class="chk"><input type="checkbox" id="inAf"> 房颤 / 心律不齐</label>
+            <label>备注<input type="text" id="inMedNote" placeholder="如：昨晚加用喹硫平 12.5 mg"></label>
+            <p class="cnote" id="medEffect"></p>
+          </form>
+
+          <form class="cform" id="formCmd" autocomplete="off">
+            <h3>手动给光指令</h3>
+            <label class="chk"><input type="checkbox" id="inManual"> 覆盖系统建议，手动指定</label>
+            <label>起点<input type="time" id="inStart" value="07:00"></label>
+            <label>终点<input type="time" id="inEnd" value="07:30"></label>
+            <label>照度（kEDI）<input type="number" id="inIllum" min="0" max="15" step="0.1" value="2.3"></label>
+            <label>光谱
+              <select id="inSpectrum">
+                <option value="morning">晨间（短波富集）</option>
+                <option value="evening">傍晚（琥珀）</option>
+                <option value="night">夜间（≤10 lx）</option>
+              </select>
+            </label>
+            <label>时长 / 剂量<p class="cnote" id="cmdDerived">—</p></label>
+          </form>
+        </div>
+
+        <div class="console-report" id="consoleReport"></div>
+
+        <div class="console-actions">
+          <button type="button" id="btnExport" class="btn primary">导出输入 JSON</button>
+          <button type="button" id="btnReset" class="btn">清空输入</button>
+          <span class="cnote" id="saveHint"></span>
+        </div>
+      </section>
+
+      <section class="cc-card">
+        <div class="cc-card-head">
+          <h3>相位反应曲线与今日时点</h3>
+          <p class="cc-hint">横轴为钟点；蓝线为 PRC 预测相移（负=前移）。灰区为无治疗窗，浅蓝为 CBTmin 邻域禁光。</p>
+        </div>
+        <div id="chart" class="cc-chart"></div>
+      </section>
+
+      <section class="cc-card">
+        <div class="cc-card-head">
+          <h3>相位锚点</h3>
+          <p class="cc-hint">行为族与温度族跨族融合；单族估计不构成可靠性证据。</p>
+        </div>
+        <div id="anchors" class="anchors"></div>
+      </section>
+
+      <section class="cc-card">
+        <div class="cc-card-head">
+          <h3>偏倚敏感性</h3>
+          <p class="cc-hint">若真实相位比估计值早/晚 b 小时，推荐时点会怎么变。这一栏才是这套系统的真实置信区间。</p>
+        </div>
+        <div id="bias" class="cc-bias"></div>
+      </section>
+
+      <section class="cc-card">
+        <div class="cc-card-head">
+          <h3>误差预算</h3>
+          <p class="cc-hint">随机误差可平均，系统偏倚不可平均；曲线“先降后平”，平台高度就是偏倚。</p>
+        </div>
+        <div id="budget" class="cc-budget"></div>
+      </section>
+
+      <section class="cc-card">
+        <div class="cc-card-head">
+          <h3>约束与证据</h3>
+          <p class="cc-hint">每条硬约束都在放行前逐条校验；不满足即“不给光”，不是异常分支。</p>
+        </div>
+        <div id="constraints" class="cc-constraints"></div>
+      </section>
+
+      <p class="cc-foot-note" id="footer-note">合成数据仅作管线与下限验证，不得用于精度数字。</p>
+    </div>
+  </section>
+
   <!-- ========================================================== 页脚 -->
   <footer class="foot">
     <div>
@@ -205,6 +328,9 @@
   </footer>
 </main>
 
+<script src="sample_plan.js"></script>
+<script src="app.js"></script>
+<script src="interaction.js"></script>
 <script src="assets/site.config.js"></script>
 <script src="assets/site.js"></script>
 </body>

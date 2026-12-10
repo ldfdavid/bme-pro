@@ -6,7 +6,7 @@
 2. 双击 `ui/index.html` 进入整站，或 `ui/demo/today/index.html` 进入控制面板。
 3. 走完整流程：今日卡片（结论 + 分型 + 建议）→ 六指标 → 偏倚敏感性 →
    照护者输入（用药 / 状态 / 手动指令）→ 校验 → 导出 JSON。
-4. 全程无外部请求；`node ui/check_logic.js` 输出「结果：全部通过」。
+4. 全程无外部请求；`node ui/check_logic.js`（本机需 Node，人工步骤）输出「结果：全部通过」。
 
 ## 为什么能断网
 

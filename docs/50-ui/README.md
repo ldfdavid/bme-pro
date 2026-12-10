@@ -22,7 +22,10 @@
 | 误差预算 | `budget.table[]` / `budget.message` | `validation/error_budget` |
 | 约束 | `plan.constraints[]` / `alternatives[]` | `decision/planner` |
 
-数据由 `scripts/export_ui.py` 生成（同时写 `.json` 与 `.js`，后者是为了 `file://` 下能直接读）。
+数据由 `scripts/export_ui.py` 生成（同时写 `.json` 与 `.js`，后者是为了 `file://` 下能直接读）：
+默认写 `ui/sample_plan.json` + `ui/sample_plan.js`（`window.__PLAN__`）；
+`--target demo` 写 `ui/demo/today/plan.json` + `plan.js`（`window.TODAY_PLAN`，控制面板读取）。
+数值全部来自后端 `config` / `cli.assemble`，前端不硬编码参数副本。
 
 ## 三个设计决定
 
@@ -41,7 +44,9 @@ CBTmin 用一条竖线标出，禁光区和无治疗窗用底色标出，这样"
 ## 照护者操作台（交互）
 
 除展示之外，界面还支持**反向输入**：照护者录入患者状态、用药变化，或直接下达给光指令。
-实现在 `ui/interaction.js`，入口是 `index.html` 里的「照护者操作台」一节。
+实现在 `ui/interaction.js`（渲染 `ui/app.js`、样式 `ui/styles.css`），入口是 `index.html`
+里的「照护者操作台」一节（2026-12-10 恢复接入总站外壳；样式作用域 `.caregiver-console`，
+与 site.css 共存，加载顺序 `sample_plan.js → app.js → interaction.js`）。
 
 ### 三组输入
 
@@ -63,8 +68,9 @@ CBTmin 用一条竖线标出，禁光区和无治疗窗用底色标出，这样"
 | 夜间光谱照度 | `config.safety.night_illuminance_cap`（10 kEDI） | 禁止 |
 
 **阈值一律从 `sample_plan.json` 的 `config` 读取**，不在 JS 里写死——否则 `config.py` 一改，前端就漂移。
-`max_executable_dose` 已随 A1 移进 `config.PlannerParams`，前端直接读 `PL.max_executable_dose`；
-旧 payload 缺该键时回退 15，保证不重新导出 `sample_plan.json` 也能跑。
+`max_executable_dose` 已随 A1 移进 `config.PlannerParams`，前端（`interaction.js` 与
+`demo/today/io.js`）直接读 `PL.max_executable_dose`；旧 payload 缺该键时回退 1.5，
+保证不重新导出 `sample_plan.json` 也能跑。
 
 ### 刻意不做的事
 
@@ -87,11 +93,14 @@ CBTmin 用一条竖线标出，禁光区和无治疗窗用底色标出，这样"
   "manual_command": { "start_clock": "07:00", "end_clock": "07:30", "duration_min": 30,
                       "illuminance_kedi": 2.3, "dose_kedi_h": 1.15, "spectrum": "morning" },
   "precheck": { "state": "S3", "blocked": false, "issues": [] },
-  "base_plan": { "give_light": true, "clock": { "...": "..." }, "dose_kedi_h": 1.15 }
+  "base_plan": { "give_light": true, "clock": { "...": "..." }, "dose_kedi_h": 0.38 }
 }
 ```
 
 `manual_command` 为 `null` 表示未启用覆盖。`precheck.blocked = true` 时**不应执行**。
+示例中 `base_plan.dose_kedi_h = 0.38` 是当前 payload 的方案剂量（随 config 漂移，
+以导出的 `sample_plan.json` 为准）；`manual_command.dose_kedi_h = 1.15` 是照度 × 时长
+（2.3 kEDI × 0.5 h），两者口径不同。
 
 ### 本地保存
 
@@ -101,19 +110,31 @@ CBTmin 用一条竖线标出，禁光区和无治疗窗用底色标出，这样"
 ### 验证
 
 ```bash
-node ui/check_logic.js
+node ui/check_logic.js   # 人工步骤：本机需 Node；CI 无 node，不跑此校验
 ```
 
 用最小假 DOM 跑 8 个场景（正常时段、CBTmin 邻域、无治疗窗、睡眠段内、剂量超限、
-镇静药 S5、房颤 S7、未启用覆盖），验证每条硬约束确实被触发。全部通过才提交。
+镇静药 S5、房颤 S7、未启用覆盖），验证每条硬约束确实被触发。**人工运行**：CI 流水线
+没有 node，不自动跑本脚本；提交前由人工在本机执行并确认全绿。断言常数一律从
+`ui/sample_plan.json` 推导（safety_zone / dead_zone / max_executable_dose /
+sleep_end_t），不在脚本里复制字面量。
 
 ## 尚未做
 
 - 移动端适配只做了宽度断点，没有真机验证
 - 没有接后端：数据是静态快照，刷新要重跑 `export_ui.py`
 - 没有多语言
-- 没有无障碍（对比度、键盘导航）审查
+- 无障碍只做了第一轮（2026-12-10）：正文字号下限 13px、弱化文字对比度 ≥ 4.5:1、
+  `:focus-visible` 保留可见轮廓（Firefox）、分段按钮补 `aria-pressed`；未做真机与
+  完整 WCAG 审查
 - **交互输入还不能驱动后端重算**：`cli.py` 尚无 `--input` 参数，导出的 JSON 目前需人工转交
+
+## 六指标与演示默认值
+
+demo 面板的六指标里，assemble 只产出睡眠中点（由 `bed_clock + sleep_end_t/2` 推导）；
+效率 / WASO / 小睡 / 振幅 / 缺失率不产出，`export_ui.py` 在 metrics 节里写 null，
+`card.js` 对这些字段按演示默认值展示并打「演示」标（`TODAY.metrics.demoBaseline`
+为 true）。真实数据接入时由导出脚本一并写入，演示默认值即被替换。
 
 ## 怎么改
 

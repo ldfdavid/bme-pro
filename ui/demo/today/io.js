@@ -122,13 +122,20 @@
     if ($("medAnti")) $("medAnti").checked = !!MODEL.medication.antipsychotic_change;
     if ($("medAf")) $("medAf").checked = !!MODEL.medication.atrial_fibrillation;
     document.querySelectorAll("#segSleepiness button").forEach(function (b) {
-      b.classList.toggle("on", b.getAttribute("data-v") === String(MODEL.patient_state.daytime_sleepiness));
+      var on = b.getAttribute("data-v") === String(MODEL.patient_state.daytime_sleepiness);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
     });
     document.querySelectorAll("#segAgitation button").forEach(function (b) {
-      b.classList.toggle("on", b.getAttribute("data-v") === MODEL.patient_state.agitation);
+      var on = b.getAttribute("data-v") === MODEL.patient_state.agitation;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
     });
     var el = $("saveState");
-    if (el) el.textContent = "本机保存 · " + (localStorage.getItem(STORE_KEY) ? "已保存" : "未保存");
+    // 隐私模式/存储被禁时 localStorage 访问可能直接抛异常，包一层 try/catch
+    var saved = false;
+    try { saved = !!localStorage.getItem(STORE_KEY); } catch (e) { saved = false; }
+    if (el) el.textContent = "本机保存 · " + (saved ? "已保存" : "未保存");
   }
 
   /* 无格式错可言：只有数值越界 */
@@ -259,17 +266,21 @@
   if (dialog) dialog.addEventListener("close", function () { pending = null; });
 
   /* ------------------------------------------------------------ 时间域预检
-     阈值全部来自 plan.config；剂量上限沿用 planner 模块常量的例外。 */
+     阈值全部来自 plan.config（剂量上限 max_executable_dose 也在其中）。 */
   var KEDI_PER_KLX = 0.7;   // 4000 K 白光近似；待 B 按 CIE S 026 核实
-  var MAX_DOSE = 15;        // planner.MAX_EXECUTABLE_DOSE（尚未进 config）
   var CFG = P.config || {};
   var PL = CFG.planner || {};
   var SF = CFG.safety || {};
+  // 与 config.planner.max_executable_dose 一致；旧 payload 缺该键时回退 1.5
+  var MAX_DOSE = PL.max_executable_dose != null ? PL.max_executable_dose : 1.5;
   var CBT = (P.anchors && P.anchors.fused) ? P.anchors.fused.cbtmin_clock : null;
   var BED_H = (P.meta && P.meta.bed_clock) || 22;
   var SAFETY = PL.safety_zone || 1.7;
   var DELAY_BED = PL.delay_to_bedtime || 3;
   var NIGHT_CAP = SF.night_illuminance_cap || 10;
+  // 睡眠段（自就寝起的小时）与缓冲：payload 已带 sleep_end_t，见 context 节
+  var SLEEP_END = (P.context && P.context.sleep_end_t != null) ? P.context.sleep_end_t : null;
+  var SLEEP_PAD = PL.sleep_padding != null ? PL.sleep_padding : 0.5;
 
   function p2(n) { return (n < 10 ? "0" : "") + n; }
   function minOf(s) { var m = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return m ? (+m[1]) * 60 + (+m[2]) : null; }
@@ -343,7 +354,24 @@
     issues.push({ rule: "剂量上限", ok: dose <= MAX_DOSE, checked: true,
       detail: dose.toFixed(2) + " kEDI·h（上限 " + MAX_DOSE + "）" });
 
-    issues.push({ rule: "睡眠重叠", checked: false, detail: "未校验：缺起床时刻（待 export_ui 提供 sleep_window）" });
+    // 与睡眠段重叠：payload 已带 sleep_end_t（自就寝起），含 sleep_padding 缓冲；
+    // 换算逻辑与 ui/interaction.js 的「与睡眠段重叠」同口径（允许跨午夜平移）
+    var stT = ((st - BED_H * 60) % 1440 + 1440) % 1440;
+    var enT = ((en - BED_H * 60) % 1440 + 1440) % 1440;
+    if (enT <= stT) enT += 1440;
+    var sleepHit = false;
+    if (SLEEP_END != null) {
+      [0, 1440, -1440].forEach(function (sh) {
+        if (!(enT + sh <= 0 - SLEEP_PAD * 60 || stT + sh >= SLEEP_END * 60 + SLEEP_PAD * 60)) {
+          sleepHit = true;
+        }
+      });
+    }
+    issues.push({ rule: "睡眠重叠", ok: !sleepHit, checked: SLEEP_END != null,
+      detail: SLEEP_END == null
+        ? "未校验：payload 缺 sleep_end_t"
+        : (sleepHit ? "与睡眠段重叠（含 " + SLEEP_PAD + " h 缓冲）"
+          : "未与睡眠段重叠（起床 " + hhmmOf(SLEEP_END * 60 + BED_H * 60) + "，含 " + SLEEP_PAD + " h 缓冲）") });
 
     var checked = issues.filter(function (i) { return i.checked; }).length;
     var bad = issues.filter(function (i) { return i.checked && !i.ok; }).length;
@@ -392,7 +420,10 @@
         duration_min: durMin,
         illuminance_kedi: +kedi.toFixed(2),
         dose_kedi_h: +dose.toFixed(2),
-        spectrum: parseInt(kel.value, 10) <= 3500 ? "amber" : (parseInt(kel.value, 10) <= 4800 ? "morning" : "daylight")
+        // 光谱枚举与后端 execution.light.SPECTRUMS 对齐：morning / evening / night
+        // （night 由系统夜间安抚光使用；手动指令落在夜间时段时也标 night，
+        // 并受「夜间上限」规则约束）
+        spectrum: nightHit ? "night" : (parseInt(kel.value, 10) <= 3500 ? "evening" : "morning")
       }
     };
     return T.check;

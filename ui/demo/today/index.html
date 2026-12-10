@@ -108,18 +108,18 @@
         </label>
         <span class="fld-lab">日间嗜睡</span>
         <div class="seg" id="segSleepiness" role="group" aria-label="日间嗜睡">
-          <button type="button" data-v="0" class="on">0</button>
-          <button type="button" data-v="1">1</button>
-          <button type="button" data-v="2">2</button>
-          <button type="button" data-v="3">3</button>
-          <button type="button" data-v="4">4</button>
+          <button type="button" data-v="0" class="on" aria-pressed="true">0</button>
+          <button type="button" data-v="1" aria-pressed="false">1</button>
+          <button type="button" data-v="2" aria-pressed="false">2</button>
+          <button type="button" data-v="3" aria-pressed="false">3</button>
+          <button type="button" data-v="4" aria-pressed="false">4</button>
         </div>
         <span class="fld-lab">傍晚激越</span>
         <div class="seg" id="segAgitation" role="group" aria-label="傍晚激越">
-          <button type="button" data-v="none" class="on">无</button>
-          <button type="button" data-v="mild">轻</button>
-          <button type="button" data-v="moderate">中</button>
-          <button type="button" data-v="severe">重</button>
+          <button type="button" data-v="none" class="on" aria-pressed="true">无</button>
+          <button type="button" data-v="mild" aria-pressed="false">轻</button>
+          <button type="button" data-v="moderate" aria-pressed="false">中</button>
+          <button type="button" data-v="severe" aria-pressed="false">重</button>
         </div>
         <label class="fld chk"><input type="checkbox" id="nightEvent"> 夜间离床 / 跌倒</label>
       </div>
@@ -170,10 +170,10 @@
     <div class="io-axis">
       <label class="io-k" for="intensity">强度</label>
       <div class="io-track">
-        <input class="range" id="intensity" type="range" min="0" max="10" step="0.1" value="7">
+        <input class="range" id="intensity" type="range" min="0" max="10" step="0.1" value="2.5">
         <div class="io-scale"><span>0</span><span>2.5</span><span>5</span><span>7.5</span><span>10 klx</span></div>
       </div>
-      <span class="io-val" id="intensityVal">7.0 klx</span>
+      <span class="io-val" id="intensityVal">2.5 klx</span>
     </div>
 
     <div class="io-axis">

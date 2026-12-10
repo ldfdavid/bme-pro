@@ -47,6 +47,17 @@
     return String(s).replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "");
   }
 
+  /* 导出文件名用的日期：优先 plan.date，其次 meta.generated，都没有才用
+     本机当前日期。此前 T.date 从未被赋值，文件名恒为 today-export.json。 */
+  function planDate() {
+    var P = window.TODAY_PLAN || {};
+    if (P.plan && P.plan.date) return P.plan.date;
+    if (P.meta && P.meta.generated) return P.meta.generated;
+    var d = new Date();
+    var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+  }
+
   /* ---------------------------------------------------------- 记录 JSON（契约） */
   function buildRecord() {
     var cg = T.caregiver || { patient_state: {}, medication: {} };
@@ -125,7 +136,7 @@
   function exportRecord() {
     if (typeof T.logEvent === "function") T.logEvent("export", { kind: "record" });
     var obj = buildRecord();
-    var name = "today-" + (T.date || "export") + ".json";
+    var name = "today-" + planDate() + ".json";
     downloadJson(name, obj);
     toast("已导出 " + name + " · " + obj.changes.length + " 条操作记录");
   }
@@ -177,7 +188,7 @@
       if (!svg) return;
       var head = card.querySelector("h2");
       var title = head ? head.textContent.trim() : "chart-" + (i + 1);
-      var base = "chart-" + (i + 1) + "-" + slug(title) + "-" + (T.date || "export");
+      var base = "chart-" + (i + 1) + "-" + slug(title) + "-" + planDate();
       svgToPng(svg, base, 2);
       downloadJson(base + ".json", buildChart());
     });

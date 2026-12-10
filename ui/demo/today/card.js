@@ -26,7 +26,8 @@
   }
 
   var CFG = P.config || {};
-  var MAX_SHIFT = (CFG.safety && CFG.safety.max_shift_per_day) || 0.5;
+  // 单日上限唯一来源是 planner.max_shift_per_day（config.safety 无此键）
+  var MAX_SHIFT = (CFG.planner && CFG.planner.max_shift_per_day != null) ? CFG.planner.max_shift_per_day : 0.5;
   var SAFETY_ZONE = (CFG.planner && CFG.planner.safety_zone) || 1.7;
   var pl = P.plan || {};
   var ph = P.phenotype || {};
@@ -46,7 +47,14 @@
       : "今日不给光";
   }
   if ($("ctPheno")) $("ctPheno").textContent = ph.label || "—";
-  if ($("ctReason")) $("ctReason").textContent = give ? (pl.reason || "") : "不给光：" + (pl.reason || "条件不满足") + "｜执行状态 " + (pl.execution && pl.execution.reason_code ? pl.execution.reason_code : "LIVE_GATE_BLOCKED");
+  if ($("ctReason")) {
+    // 不给光的原因与状态一律取 payload 真实字段（plan.reason / state.code+note），
+    // 不再恒贴「LIVE_GATE_BLOCKED」这类 payload 里不存在的原因码
+    $("ctReason").textContent = give
+      ? (pl.reason || "")
+      : "不给光：" + (pl.reason || "条件不满足") + "｜" +
+        (P.state ? P.state.code : "—") + " " + (P.state ? P.state.note : "");
+  }
   if ($("ctState")) $("ctState").textContent = (P.state ? P.state.code : "—") + " · " + (P.state ? P.state.note : "");
   if ($("ctMeta")) {
     $("ctMeta").textContent = (P.meta ? P.meta.pid : "") + " · " + (P.meta ? P.meta.generated : "") +
@@ -56,30 +64,64 @@
     $("ctConstraints").textContent = "已通过 " + ((pl.constraints || []).length) + " 条硬约束 · " + ((pl.alternatives || []).length) + " 个备选";
   }
   if ($("ctAdvice")) {
+    // 只贴 payload 里真实存在的说明：单日上限 + 降级注记（degradation.note），
+    // 删除后端不存在的「连续 3 天无改善转维持」规则文案
     $("ctAdvice").textContent = give
       ? pl.clock.start + "–" + pl.clock.end + " 给光 " + pl.duration_min + " min（" +
-        (pl.dose_kedi_h || 0).toFixed(2) + " kEDI·h）；单日上限 " + MAX_SHIFT + " h，连续 3 天无改善转维持。"
+        (pl.dose_kedi_h || 0).toFixed(2) + " kEDI·h）；单日上限 " + MAX_SHIFT + " h" +
+        (P.degradation && P.degradation.note ? "；" + P.degradation.note : "")
       : "不给光：" + (pl.reason || "条件不满足") + "；保持监测，明日复评。";
   }
 
+  /* 六指标：payload 有值用 payload；没有的字段用演示默认值并打「演示」标。
+     assemble 不产出效率 / WASO / 小睡 / 振幅 / 缺失率（见 scripts/export_ui.py
+     的 metrics 注释），下面的默认值只用于演示面板，不是后端数据。 */
+  var DEMO = {
+    sleepEfficiency: 0.9,
+    baselineEfficiency: 0.93,
+    wasoMinutes: 38,
+    baselineWasoMinutes: 31,
+    napMinutes: 26,
+    amplitudeStepsPerHour: 41.5,
+    baselineAmplitude: 46.2,
+    missingRate: 0.07,
+    baselineMidpointHours: 2.95
+  };
+  var demoFlags = { used: false };
+  function metricVal(payloadVal, demoVal) {
+    if (payloadVal != null) return { v: payloadVal, demo: false };
+    demoFlags.used = true;
+    return { v: demoVal, demo: true };
+  }
+  var mMid = mt.sleepMidpointHours;
+  var mEff = metricVal(mt.sleepEfficiency, DEMO.sleepEfficiency);
+  var mBaseEff = metricVal((mt.baseline || {}).sleepEfficiency, DEMO.baselineEfficiency);
+  var mWaso = metricVal(mt.wasoMinutes, DEMO.wasoMinutes);
+  var mNap = metricVal(mt.napMinutes, DEMO.napMinutes);
+  var mAmp = metricVal(mt.amplitudeStepsPerHour, DEMO.amplitudeStepsPerHour);
+  var mMiss = metricVal(mt.missingRate, DEMO.missingRate);
+  var mBaseMid = metricVal((mt.baseline || {}).sleepMidpointHours, DEMO.baselineMidpointHours);
+
   T.metrics = {
-    sleepMidpointHours: mt.sleepMidpointHours,
-    baselineMidpointHours: (mt.baseline || {}).sleepMidpointHours,
+    sleepMidpointHours: mMid,
+    baselineMidpointHours: mBaseMid.v,
     n: mt.nights,
     sd: 0.9,
     se: 0.34,
     thresholdSE: 1.2,
     thresholdMinutes: 24,
-    deltaMinutes: Math.round((mt.sleepMidpointHours - (mt.baseline || {}).sleepMidpointHours) * 60),
-    deltaSE: +(((mt.sleepMidpointHours - (mt.baseline || {}).sleepMidpointHours) / 0.34).toFixed(2)),
-    efficiency: mt.sleepEfficiency,
-    baselineEfficiency: (mt.baseline || {}).sleepEfficiency,
-    wasoMinutes: mt.wasoMinutes,
-    baselineWasoMinutes: 31,
-    amplitude: mt.amplitudeStepsPerHour,
-    baselineAmplitude: 46.2,
-    napMinutes: mt.napMinutes,
-    missing: mt.missingRate
+    deltaMinutes: Math.round((mMid - mBaseMid.v) * 60),
+    deltaSE: +(((mMid - mBaseMid.v) / 0.34).toFixed(2)),
+    efficiency: mEff.v,
+    baselineEfficiency: mBaseEff.v,
+    wasoMinutes: mWaso.v,
+    baselineWasoMinutes: DEMO.baselineWasoMinutes,
+    amplitude: mAmp.v,
+    baselineAmplitude: DEMO.baselineAmplitude,
+    napMinutes: mNap.v,
+    missing: mMiss.v,
+    demoBaseline: demoFlags.used,
+    demoNote: "标注「演示」的字段为演示默认值：assemble payload 未提供，见 scripts/export_ui.py 的 metrics 注释"
   };
   T.advice = give
     ? { verdict: ph.label, deltaMinutes: Math.round(T.metrics.deltaMinutes), deltaSE: +T.metrics.deltaSE.toFixed(2),
@@ -90,22 +132,24 @@
   /* ---------------------------------------------------------- 六指标 */
   var metricsBox = $("metrics");
   if (metricsBox) {
+    var demoTag = '<span class="m-demo" style="margin-left:6px;padding:0 5px;border:1px solid rgba(224,162,80,.45);' +
+      'border-radius:3px;color:#e0a250;font-size:11px" title="assemble payload 未提供该值，此处为演示默认值">演示</span>';
     var delta = function (v, b, unit, digits) {
       if (v == null || b == null) return "";
       var d = v - b;
       return (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(digits == null ? 0 : digits) + " " + unit + " vs 基线";
     };
     var cells = [
-      ["睡眠中点", hm(mt.sleepMidpointHours), delta(mt.sleepMidpointHours, (mt.baseline || {}).sleepMidpointHours, "h", 1)],
-      ["睡眠效率", Math.round((mt.sleepEfficiency || 0) * 100) + "%", delta((mt.sleepEfficiency || 0) * 100, ((mt.baseline || {}).sleepEfficiency || 0) * 100, "pp", 1)],
-      ["入睡后觉醒", (mt.wasoMinutes || 0) + " min", delta(mt.wasoMinutes, 31, "min")],
-      ["日间小睡", (mt.napMinutes || 0) + " min", "单日累计"],
-      ["活动振幅", (mt.amplitudeStepsPerHour || 0).toFixed(1), "步/小时（M10−L5）"],
-      ["数据缺失", Math.round((mt.missingRate || 0) * 100) + "%", (mt.missingRate || 0) < 0.2 ? "低于 20%，正常运行" : "超 20%，已降权"]
+      ["睡眠中点", hm(mMid), delta(mMid, mBaseMid.v, "h", 1), mBaseMid.demo],
+      ["睡眠效率", Math.round(mEff.v * 100) + "%", delta(mEff.v * 100, mBaseEff.v * 100, "pp", 1), mEff.demo || mBaseEff.demo],
+      ["入睡后觉醒", mWaso.v + " min", delta(mWaso.v, DEMO.baselineWasoMinutes, "min"), mWaso.demo],
+      ["日间小睡", mNap.v + " min", "单日累计", mNap.demo],
+      ["活动振幅", mAmp.v.toFixed(1), "步/小时（M10−L5）", mAmp.demo],
+      ["数据缺失", Math.round(mMiss.v * 100) + "%", mMiss.v < 0.2 ? "低于 20%，正常运行" : "超 20%，已降权", mMiss.demo]
     ];
     metricsBox.innerHTML = cells.map(function (c) {
-      return '<div class="metric"><span class="m-label">' + c[0] + '</span><div class="m-value">' +
-        esc(c[1]) + '</div><div class="m-delta">' + esc(c[2]) + "</div></div>";
+      return '<div class="metric"><span class="m-label">' + c[0] + (c[3] ? " " + demoTag : "") +
+        '</span><div class="m-value">' + esc(c[1]) + '</div><div class="m-delta">' + esc(c[2]) + "</div></div>";
     }).join("");
   }
 

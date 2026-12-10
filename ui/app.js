@@ -44,7 +44,10 @@
 
     const deg = p.degradation.level;
     const degCls = deg === "normal" ? "ok" : deg === "reduced" ? "warn" : "stop";
-    const stateCls = ["S6", "S7"].includes(p.state.code) ? "stop" : "ok";
+    // S5 = 用药暂停期不给光（见 interaction.js 的 stateImpact），不能用 ok 色，
+    // 归入警示色；S6/S7 为停光档
+    const stateCls = ["S6", "S7"].includes(p.state.code) ? "stop"
+      : p.state.code === "S5" ? "warn" : "ok";
     $("badges").innerHTML = [
       `<span class="badge">${esc(p.state.code)} ${esc(p.state.note)}</span>`,
       `<span class="badge ${stateCls}">${esc(p.phenotype.label)}</span>`,
@@ -76,7 +79,7 @@
            <span class="label">今日不给光</span>
            <span class="big off">0 lx</span>
            <span class="reason">${esc(pl.reason)}</span>
-           <span class="reason">${esc(EXECUTION_STATUS_TEXT.deferred.detail)}</span>
+           <span class="reason">${esc(p.state.code)} · ${esc(p.state.note)}</span>
            <div class="kv">
              <div><div class="k">目标相移</div><div class="v">${signed(pl.target_shift)} h</div></div>
              <div><div class="k">运行模式</div><div class="v">${esc(pl.mode)}</div></div>
