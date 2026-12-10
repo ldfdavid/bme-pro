@@ -30,7 +30,14 @@
   ``docs/30-validation/README.md`` 的「分析单位」一节）。
 
 输出：``outputs/real_stratify.csv``（逐人）、``outputs/real_stratify_summary.csv``
-（总体 + 分层）。
+（总体 + 分层）。逐夜有效性门（``decision.gates.validity_gate``）的原因码计数
+经 ``realdata.night_stats`` 的 ``diagnostics`` 出参收集，作为 ``gate_*`` 新列
+追加在两张 CSV 里（逐人表每人一行的计数；汇总表只在「总体」行给全队列合计，
+分层行留空——原因码按夜计数，不按分型分层报）。DELETE 夜已被剔除，不进任何
+锚点统计；FLAG 夜进入但带标记。
+
+失败时不创建 ``outputs/`` 目录：只有成功产出后才 mkdir；无受试者时给出明确
+提示并 exit 1。
 """
 
 from __future__ import annotations
@@ -51,7 +58,21 @@ from adlight.sensing.anchors import circular_median, _wrap_pm  # noqa: E402
 from adlight.validation import indicators, realdata  # noqa: E402
 
 OUT = ROOT / "outputs"
-OUT.mkdir(exist_ok=True)
+
+# 逐夜有效性门原因码 → CSV 新列名（diagnostics 出参的键，':' 换 '_'）
+GATE_KEYS = {
+    "accept": "gate_accept",
+    "flag": "gate_flag",
+    "delete": "gate_delete",
+    "reason:not_worn": "gate_not_worn",
+    "reason:fault": "gate_fault",
+    "reason:impossible": "gate_impossible",
+}
+
+
+def _gate_columns(diagnostics: dict) -> dict[str, int]:
+    """把夜级原因码计数摊平成 CSV 新列（缺键记 0，保证每行列齐全）。"""
+    return {col: int(diagnostics.get(key, 0)) for key, col in GATE_KEYS.items()}
 
 
 def _data_root(cli_value: str | None) -> Path:
@@ -98,6 +119,14 @@ def main() -> None:
     participants = readers.discover(data_dir)
     if args.limit:
         participants = participants[: args.limit]
+    if not participants:
+        raise SystemExit(
+            f"未在 {data_dir} 下发现任何受试者目录（预期每个子目录都含 "
+            "Sleep_state.csv，即 Sleepmat_Watch_Data/<pid>/ 结构）。如果 "
+            "--data 指向的是只含文档/表格的数据根（例如 data/ 本身），请改指"
+            "包含 Sleepmat_Watch_Data/ 的目录，或检查 ADLIGHT_DATA 环境变量。"
+            "未创建输出目录，退出码 1。"
+        )
     print(f"数据目录 {data_dir}，发现 {len(participants)} 位受试者")
 
     rows = []
@@ -108,14 +137,18 @@ def main() -> None:
         except Exception as exc:  # 数据损坏 / 缺文件：跳过并计数
             print(f"  {p.pid}: 读取失败（{exc}）")
             continue
-        nights = realdata.night_stats(state)
+        # 逐夜有效性门的原因码计数：night_stats 的 diagnostics 出参，
+        # 原样透传给 subject_summary（其 diagnostics 键），最后进 SubjectResult
+        diag: dict[str, int] = {}
+        nights = realdata.night_stats(state, diagnostics=diag)
         if not nights:
             print(f"  {p.pid}: 无 ≥2 h 主睡段，跳过")
             continue
         naps = realdata.nap_minutes_per_day(state, nights)
         ra_base, ra_cur = realdata.split_ra(steps)
         mid, spread = realdata.sleep_midpoint(realdata.build_nights_list(nights))
-        subj = realdata.subject_summary(p.pid, nights, naps, ra_base, ra_cur)
+        subj = realdata.subject_summary(p.pid, nights, naps, ra_base, ra_cur,
+                                        diagnostics=diag)
         subj["n_days"] = int(round(len(steps) / 24)) if len(steps) else 0
         subj["_nights"] = nights
         subj["_naps"] = naps
@@ -124,7 +157,10 @@ def main() -> None:
         rows.append(subj)
 
     if not rows:
-        raise SystemExit("没有可用受试者，检查数据目录")
+        raise SystemExit(
+            "没有可用受试者（全部读取失败或无 ≥2 h 主睡段），未创建输出目录，"
+            "退出码 1。"
+        )
 
     cohort_cbtmin = circular_median([realdata.base_cbtmin(r["_nights"]) for r in rows])
     print(f"队列 CBTmin 代理中位数 = {cohort_cbtmin:.2f} h（UTC）\n")
@@ -141,24 +177,34 @@ def main() -> None:
             cohort_cbtmin,
         )
         errs = _error_series_minutes(r["_nights"])
+        diag = r.pop("diagnostics", {})
+        # 最小接线：subject_summary 的 diagnostics 出参透传进 SubjectResult，
+        # indicators 的聚合函数不读取该字段（行为不变），仅由本脚本负责计数入表
         subjects.append(
             indicators.SubjectResult(
                 pid=r["pid"],
                 phenotype=cls["phenotype"],
                 errors_min=errs,
+                diagnostics=diag,
             )
         )
         row = {k: v for k, v in r.items() if not k.startswith("_")}
         row.update(cls)
+        row.update(_gate_columns(diag))
         row["err_median_min"] = round(float(np.median(errs)), 1) if errs else float("nan")
         out_rows.append(row)
 
     per_subject = pd.DataFrame(out_rows).sort_values(["phenotype", "pid"])
+    OUT.mkdir(exist_ok=True)
     per_subject.to_csv(OUT / "real_stratify.csv", index=False)
 
     summary = indicators.summarize(subjects)
+    cohort_gates = {
+        col: sum(int(s.diagnostics.get(key, 0)) for s in subjects)
+        for key, col in GATE_KEYS.items()
+    }
     flat = []
-    flat.append({"层": "总体", **summary["总体"]})
+    flat.append({"层": "总体", **summary["总体"], **cohort_gates})
     for key, vals in summary["分层"].items():
         flat.append({"层": key, **vals})
     summary_df = pd.DataFrame(flat)

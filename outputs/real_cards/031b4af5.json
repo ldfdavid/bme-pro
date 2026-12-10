@@ -34,7 +34,7 @@
   },
   "degradation": {
     "level": "reduced",
-    "note": "σ_tau = 1.51 h，降权运行，上限压到 0.25 h",
+    "note": "σ_tau = 1.51 h，维持档：上限压到 0.25 h，缺失率 0%（仅记录，不触发降级）",
     "missing_rate": 0.0,
     "freeze_triggers": []
   },
@@ -42,20 +42,20 @@
     "give_light": true,
     "reason": "纠正档（偏移 1.8 离散度(SD)），目标相移 -0.50 h；候选按代价排序取最优（实际目标 -0.25 h，maintenance 模式）",
     "clock": {
-      "start": "10:50",
-      "end": "11:20",
-      "midpoint": "11:05"
+      "start": "11:20",
+      "end": "11:50",
+      "midpoint": "11:35"
     },
-    "dose_kedi_h": 0.383,
+    "dose_kedi_h": 0.382,
     "duration_min": 30,
     "predicted_shift": -0.25,
     "target_shift": -0.25,
     "mode": "maintenance",
-    "confidence": 0.916,
+    "confidence": 0.969,
     "constraints": [
-      "τ = 3.60 h（距 CBTmin），位于前移段",
+      "τ = 4.10 h（距 CBTmin），位于前移段",
       "|Δφ̂| = 0.25 h ≤ 单日上限 0.50 h",
-      "脉冲结束距就寝 14.8 h ≥ 3.0 h",
+      "脉冲结束距就寝 14.2 h ≥ 3.0 h",
       "锚点不确定度 σ_tau = 1.51 h",
       "剂量 0.38 kEDI·h ≤ 可执行上限 1.5 kEDI·h"
     ]

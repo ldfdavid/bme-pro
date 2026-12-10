@@ -33,31 +33,31 @@
     "strategy": "维持现状：按基线时点给晨光，记录依从性"
   },
   "degradation": {
-    "level": "reduced",
-    "note": "σ_tau = 1.01 h，降权运行",
+    "level": "normal",
+    "note": "σ_tau = 1.01 h，正常运行，缺失率 0%（仅记录，不触发降级）",
     "missing_rate": 0.0,
     "freeze_triggers": []
   },
   "plan": {
     "give_light": true,
-    "reason": "微调档（偏移 0.5 离散度(SD)），目标相移 -0.50 h；候选按代价排序取最优（实际目标 -0.25 h，maintenance 模式）",
+    "reason": "微调档（偏移 0.5 离散度(SD)），目标相移 -0.50 h；候选按代价排序取最优（实际目标 -0.50 h，normal 模式）",
     "clock": {
-      "start": "08:17",
-      "end": "08:47",
-      "midpoint": "08:32"
+      "start": "08:32",
+      "end": "09:02",
+      "midpoint": "08:47"
     },
-    "dose_kedi_h": 0.382,
+    "dose_kedi_h": 1.238,
     "duration_min": 30,
-    "predicted_shift": -0.25,
-    "target_shift": -0.25,
-    "mode": "maintenance",
-    "confidence": 0.998,
+    "predicted_shift": -0.5,
+    "target_shift": -0.5,
+    "mode": "normal",
+    "confidence": 0.961,
     "constraints": [
-      "τ = 3.72 h（距 CBTmin），位于前移段",
-      "|Δφ̂| = 0.25 h ≤ 单日上限 0.50 h",
-      "脉冲结束距就寝 13.0 h ≥ 3.0 h",
+      "τ = 3.97 h（距 CBTmin），位于前移段",
+      "|Δφ̂| = 0.50 h ≤ 单日上限 0.50 h",
+      "脉冲结束距就寝 12.8 h ≥ 3.0 h",
       "锚点不确定度 σ_tau = 1.01 h",
-      "剂量 0.38 kEDI·h ≤ 可执行上限 1.5 kEDI·h"
+      "剂量 1.24 kEDI·h ≤ 可执行上限 1.5 kEDI·h"
     ]
   }
 }

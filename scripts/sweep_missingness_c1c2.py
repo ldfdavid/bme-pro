@@ -170,8 +170,8 @@ def run_once(
         mae_ungated=float(np.nanmean(np.abs(err_u))),
         mae_cosinor=float(np.nanmean(np.abs(err_c))),
         mae_fixed=float(np.nanmean(np.abs(err_f))),
-        error_light_gated=metrics.error_light_rate(err_g, prescribed=ok_g),
-        error_light_ungated=metrics.error_light_rate(err_u, prescribed=ok_u),
+        error_light_gated=metrics.error_light_rate(err_g, expected=ok_g),
+        error_light_ungated=metrics.error_light_rate(err_u, expected=ok_u),
         prescribe_rate_gated=float(ok_g.mean()),
         prescribe_rate_ungated=float(ok_u.mean()),
     )

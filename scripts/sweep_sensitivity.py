@@ -92,11 +92,11 @@ def main() -> int:
         ax.set_xlabel(title)
         ax.set_ylabel("预测相移 (h)")
         ax.grid(alpha=0.3)
-    fig.suptitle("PRC 三参数敏感性：默认处方 τ=3.7 h、1.25 kEDI·h", fontsize=12)
+    fig.suptitle("PRC 三参数敏感性：默认处方 τ=4.05 h、1.25 kEDI·h", fontsize=12)
     fig.tight_layout()
     figpath = ROOT / "figures" / "fig6_prc_sensitivity.png"
     figpath.parent.mkdir(exist_ok=True)
-    fig.savefig(figpath, dpi=150, bbox_inches="tight")
+    fig.savefig(figpath, dpi=200, bbox_inches="tight")
 
     sensitive = [r for r in rows if r["sensitive"]]
     print(f"基准相移 {base:.4f} h；27 组中 {len(sensitive)} 组偏差 > 20%")

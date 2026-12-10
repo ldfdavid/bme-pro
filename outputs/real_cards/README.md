@@ -1,7 +1,9 @@
 # Issue 5 实证：分型改由真实数据计算（3 例 RESILIENT）
 
 > 对应 Issue 5「分型改为由真实数据计算」。数据 **不入库**（RESILIENT，见 `data/README.md`）。
-> 生成日期：2026-12-10（按修复后的 `scripts/plan_real.py` 重跑）。**全程未使用合成数据**。
+> 生成日期：2026-12-10（按 `fix-review-2026-12-10` 修复分支的 `scripts/plan_real.py`
+> 重跑：PRC 峰位 4.05 / 19.38 h、`bias_robust_width = 1.2`、degrade 只按 σ 触发）。
+> **全程未使用合成数据**。
 
 ## 怎么复现
 
@@ -14,7 +16,7 @@ uv run python scripts/plan_real.py \
 ```
 
 - `<本机数据根目录>` 是占位符；仓库不含数据，也不记录任何机器路径。
-- 代码版本：`local-all-work` 分支，commit `<见 git rev-parse HEAD>`。
+- 代码版本：`fix-review-2026-12-10` 分支，commit `<见 git rev-parse HEAD>`。
 - 数据版本：RESILIENT 导出快照，`Sleepmat_Watch_Data/` 下 73 个参与者目录。
   数据集本身无版本号，以目录清单与 `scripts/plan_real.py` 的 `readers.discover()` 输出为准。
 - `--pids` 里出现未知 id 会直接报错并列出可用 id，不再静默丢弃。
@@ -26,20 +28,27 @@ uv run python scripts/plan_real.py \
 | 受试者 | 分型 | 依据 | 关键特征 | 降级 | 输出 |
 |---|---|---|---|---|---|
 | `02d20bbd` | **mixed** | 睡眠效率较本人基线降 ≥1 SD；方向维同时成立 | SE 0.71 vs 基线 0.87 | safe | 不给光（安全冻结，σ_tau = 3.01 h）|
-| `031b4af5` | **delayed** | 偏移 1.8 离散度(SD) > 1.2 | WASO 31 vs 上界 52 | reduced | 给光（实际目标 −0.25 h，剂量 0.383 kEDI·h）|
-| `0b918943` | **stable** | 振幅不可用，未参与 | WASO 4 vs 上界 31；觉醒 1 vs 5 | reduced | 给光（实际目标 −0.25 h，剂量 0.382 kEDI·h）|
+| `031b4af5` | **delayed** | 偏移 1.8 离散度(SD) > 1.2 | WASO 31 vs 上界 52 | reduced | 给光（实际目标 −0.25 h，剂量 0.382 kEDI·h，11:20–11:50）|
+| `0b918943` | **stable** | 振幅不可用，未参与 | WASO 4 vs 上界 31；觉醒 1 vs 5 | normal | 给光（实际目标 −0.50 h，剂量 1.238 kEDI·h，08:32–09:02）|
 
 卡片里每个分型都能指到原始量：`features` 段记录 SE / WASO / 觉醒 / 小睡 / RA 的
 当前值与本人上界（或基线），可直接复核。
 
 ## 三例实际走到的出口
 
-安全冻结（`02d20bbd`，σ_tau = 3.01 h ≥ 3.0）、给光（`031b4af5` 与 `0b918943`，
-两例都在 reduced 降级后按 maintenance 上限给 −0.25 h）。
+安全冻结（`02d20bbd`，σ_tau = 3.01 h ≥ 3.0）、给光（`031b4af5` 与 `0b918943`）。
+`031b4af5` 在 reduced 降级后（σ_tau = 1.51 h ≥ 1.2）按 maintenance 上限给
+−0.25 h（0.382 kEDI·h，11:20–11:50）；`0b918943` 的 σ_tau = 1.01 h < 1.2 h，
+回到 normal 档，按正常单日上限给 −0.50 h（1.238 kEDI·h，08:32–09:02）。
 `ambiguity_margin` 的「主动弃权」分支在本三例中**没有**触发：它要求最优候选
 相对「不给光」的代价差 < 0.05 h，三例要么被安全门冻结、要么最优候选明显优于
 不给光，没走到弃权。因此 plan.md A2 的验收按「降级 / 安全冻结」记录，
 不写成「弃权路径已验收」。
+
+与 2026-12-10 早前一次入库卡片的差别（本轮修复重跑）：`bias_robust_width` 的
+降级边界改为 1.2 h 后，`0b918943` 从 reduced 档（0.382 kEDI·h、−0.25 h）回到
+normal 档（1.238 kEDI·h、−0.50 h）；PRC 峰位改为 4.05 / 19.38 h 后 `031b4af5`
+的给光窗从 10:50–11:20 移到 11:20–11:50，剂量 0.383 → 0.382 kEDI·h。
 
 与上一次入库卡片的差别：`tendency` 由「当次估计自动判 late」改为「病史给出
 typical」后，目标基线从 04:15 回到 03:30，`0b918943` 的偏移从噪声内变成
@@ -85,7 +94,10 @@ typical」后，目标基线从 04:15 回到 03:30，`0b918943` 的偏移从噪�
 
 `plan_real.py` 原先给 `degrade()` 恒传 `missing_rate=0.0`，导致「缺失率 > 50%
 即冻结」这条分支永不触发，而冻结文案仍写「或缺失率 > 50%」。现在按有效夜数
-占观测日历跨度的比例算缺失率，并把实际触发条件写进 `degradation.note`。
+占观测日历跨度的比例算缺失率，且**只作信息记录**：写入 `degradation.note`
+（「仅记录，不触发降级」），降级只由 σ_tau 触发（safe 仅当 σ_tau ≥ 3.0），
+`freeze_triggers` 不再出现「缺失率 > 50%」条目；DELETE 夜的剔除由逐夜
+有效性门（`validity_gate`）负责。
 
 ## 已知边界
 

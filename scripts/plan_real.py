@@ -1,4 +1,4 @@
-﻿"""用真实数据（RESILIENT）生成方案卡片 —— A2 复核实证 + Issue 5 的数据驱动分型。
+"""用真实数据（RESILIENT）生成方案卡片 —— A2 复核实证 + Issue 5 的数据驱动分型。
 
 数据不入库：用 ``--data`` 指向本机 ``Sleepmat_Watch_Data/`` 根目录。
 
@@ -19,8 +19,11 @@
 ------------------------
 - ``--tendency`` 是**干预前**固有倾向，由病史给出，默认 typical；不拿当次 CBTmin
   反推（那会让基线跟着患者跑，实测 4.00 h → 前移 0.50 h、4.01 h → 后移 0.24 h）。
-- 缺失率 = 1 − 有效夜数 / 观测日历跨度天数，传给 ``degrade``；冻结文案按实际
-  触发条件生成，不再恒写「或缺失率 > 50%」。
+- 缺失率 = 1 − 有效夜数 / 观测日历跨度天数，传给 ``degrade`` **只作信息记录**
+  （进 note 文案，不触发降级）。降级只由 σ_tau 触发（ADR-0004 语义）：safe
+  仅当 σ_tau ≥ 3.0；DELETE 夜的剔除由逐夜有效性门（``validity_gate``）负责，
+  缺失率不再另设降级分支。冻结文案按实际触发条件生成，safe 只写 σ_tau 一条，
+  不再写「或缺失率 > 50%」。
 - 振幅不可用时传 ``None``，依据写「未参与」，不再两边都置 1.0 后写「三维均在阈内」。
 - 方向分母是逐夜离散度 **SD**，全链字段名 ``spread_hours``，不叫 SE。
 
@@ -209,10 +212,11 @@ def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG,
         nights=len(nights),
     )
     freeze_triggers = []
-    if deg.level == "safe" and tau_sigma >= 3.0:
+    # 与新 degrade 语义对齐：safe 只由 σ_tau ≥ 3.0 触发（deg.level == "safe"
+    # 即 σ_tau ≥ 3.0）；missing_rate 只作信息记录（degrade 的 note 已含
+    # 「仅记录，不触发降级」），不进 freeze_triggers
+    if deg.level == "safe":
         freeze_triggers.append(f"σ_tau = {tau_sigma:.2f} h")
-    if deg.level == "safe" and missing_rate > 0.5:
-        freeze_triggers.append(f"缺失率 = {missing_rate:.0%}")
 
     night = planner.NightContext(
         cbtmin=(est.cbtmin - bed_clock) % 24.0,
@@ -303,8 +307,14 @@ def main() -> int:
         chosen = participants[:3]
 
     cards = []
+    n_errors = 0
     for p in chosen:
-        card = build_card(p, args.tz, tendency=args.tendency)
+        # 逐受试者隔离：单个失败输出 error 卡片，不让整个批次崩掉
+        try:
+            card = build_card(p, args.tz, tendency=args.tendency)
+        except Exception as exc:  # noqa: BLE001 —— 批量生成时单例失败不应中断
+            card = {"pid": p.pid, "error": f"build_card 失败：{exc}"}
+            n_errors += 1
         cards.append(card)
         print(json.dumps(card, ensure_ascii=False, indent=2))
 
@@ -315,7 +325,7 @@ def main() -> int:
                 json.dumps(card, ensure_ascii=False, indent=2), encoding="utf-8"
             )
         print(f"\nwritten: {args.out}")
-    return 0
+    return 1 if n_errors else 0
 
 
 if __name__ == "__main__":
