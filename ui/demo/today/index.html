@@ -13,29 +13,82 @@
 <header class="demo-bar">
   <a class="demo-back" href="../../index.html">← 返回总览</a>
   <span class="demo-title"><span class="demo-kicker">TODAY</span>今日</span>
-  <span class="demo-tag" id="dataState">待输入</span>
+  <span class="demo-tag">合成数据 · SYN-001</span>
 </header>
 
 <main class="today">
-  <p class="sample-note" id="sampleNote" hidden>示例数据 · 非真实记录 · <a href="?">回到空状态</a></p>
+  <p class="sample-note">合成数据 · SYN-001 · 仅管线与下限验证，不得用于精度数字 <a href="?">隐藏</a></p>
 
   <div class="today-head">
     <h1>今日</h1>
-    <p class="today-date" id="todayDate">等待数据</p>
+    <p class="today-date" id="ctMeta">等待 plan 数据…</p>
   </div>
 
-  <section class="advice" id="advice">
-    <div class="advice-head">
-      <span class="a-kicker">ADVICE</span>
-      <h2>今日建议</h2>
-      <span class="a-state" id="adviceState">待输入</span>
+  <!-- 今日卡片：结论 + 分型 + 约束摘要 -->
+  <section class="card-today" id="cardToday" aria-label="今日卡片">
+    <div class="ct-main">
+      <div class="ct-left">
+        <span class="ct-k">TODAY · 今日卡片</span>
+        <div class="ct-clock" id="ctClock">—</div>
+        <div class="ct-dose" id="ctDose">—</div>
+      </div>
+      <div class="ct-right">
+        <span class="ct-chip" id="ctPheno">—</span>
+        <p class="ct-reason" id="ctReason"></p>
+        <span class="ct-state" id="ctState"></span>
+      </div>
     </div>
-    <div class="advice-body" id="adviceBody">
-      <span class="a-empty">等待数据输入 · 有数据后自动生成</span>
+    <div class="ct-foot">
+      <span id="ctConstraints">—</span>
+      <span class="ct-foot-r">给光 / 不给光都是一等结论</span>
+    </div>
+    <div class="ct-advice">
+      <span class="ct-advice-k">今日建议</span>
+      <p id="ctAdvice"></p>
     </div>
   </section>
 
   <section class="metrics" id="metrics" aria-label="今日数据"></section>
+
+  <!-- 偏倚敏感性：单独露出，不进折叠区 -->
+  <section class="bias-block" id="biasBlock" aria-label="偏倚敏感性">
+    <div class="bb-head">
+      <span class="io-kicker">BIAS · 偏倚敏感性</span>
+      <h2>锚点偏一点，时点会漂多少</h2>
+      <p>把锚点的系统性偏倚从 −3 h 扫到 +3 h：漂得越多，这条建议越不能全信；出现「不给光」的档位，说明越界即拒绝。</p>
+    </div>
+    <div class="bias" id="biasStrip"></div>
+    <p class="w-note">横轴＝假设的锚点偏倚；格内为该系统偏倚下会推荐的钟点。单看「置信度」会误判精度，这一条才是它的真实稳定性。</p>
+  </section>
+
+  <!-- 为什么：默认折叠 -->
+  <details class="why" id="why">
+    <summary>
+      <span class="why-k">WHY · 为什么</span>
+      <span class="why-t">锚点 → 分型 → PRC → 约束 → 预算</span>
+      <span class="why-c">展开</span>
+    </summary>
+    <div class="why-body">
+      <div class="why-grid">
+        <section class="w-block" id="wAnchors"></section>
+        <section class="w-block" id="wPheno"></section>
+      </div>
+
+      <section class="w-block">
+        <h3>PRC · 以钟点为横轴</h3>
+        <svg id="prcMini" viewBox="0 0 880 250" role="img" aria-label="相位反应曲线，横轴钟点"></svg>
+        <p class="w-note" id="prcNote">红色底色＝禁光区；灰色底色＝无治疗窗；虚线＝CBTmin；琥珀点＝今日选定时点。纵轴为相移（h，延迟为正）。</p>
+      </section>
+
+      <div class="why-grid">
+        <section class="w-block" id="wConstraints"></section>
+        <section class="w-block" id="wAlt"></section>
+      </div>
+
+      <section class="w-block" id="wBudget"></section>
+      <p class="w-note" id="wBudgetMsg"></p>
+    </div>
+  </details>
 
   <!-- 输入与光照控制（不封装，直接一行一行） -->
   <section class="io" id="io" aria-label="今日输入与光照控制">
@@ -44,22 +97,54 @@
       <span class="io-hint">手填 · 仅本地，不并入基线</span>
     </div>
 
-    <div class="io-field" id="fieldState">
-      <div class="io-line">
-        <label class="io-k" for="ptState">患者状态</label>
-        <input class="io-input" id="ptState" type="text" autocomplete="off"
-               placeholder="如：夜间觉醒 2 次" aria-describedby="msgState">
+    <div class="io-line io-line-top">
+      <span class="io-k">患者状态</span>
+      <div class="io-fields">
+        <label class="fld">睡眠
+          <input class="fld-num" id="sleepHours" type="number" min="0" max="24" step="0.5" placeholder="7.5"> h
+        </label>
+        <label class="fld">觉醒
+          <input class="fld-num" id="awakenings" type="number" min="0" max="30" step="1" placeholder="2"> 次
+        </label>
+        <span class="fld-lab">日间嗜睡</span>
+        <div class="seg" id="segSleepiness" role="group" aria-label="日间嗜睡">
+          <button type="button" data-v="0" class="on">0</button>
+          <button type="button" data-v="1">1</button>
+          <button type="button" data-v="2">2</button>
+          <button type="button" data-v="3">3</button>
+          <button type="button" data-v="4">4</button>
+        </div>
+        <span class="fld-lab">傍晚激越</span>
+        <div class="seg" id="segAgitation" role="group" aria-label="傍晚激越">
+          <button type="button" data-v="none" class="on">无</button>
+          <button type="button" data-v="mild">轻</button>
+          <button type="button" data-v="moderate">中</button>
+          <button type="button" data-v="severe">重</button>
+        </div>
+        <label class="fld chk"><input type="checkbox" id="nightEvent"> 夜间离床 / 跌倒</label>
       </div>
-      <p class="io-msg" id="msgState" role="alert" hidden></p>
+    </div>
+    <p class="io-msg" id="msgNum" role="alert" hidden></p>
+
+    <div class="io-line io-line-top">
+      <span class="io-k">用药变化</span>
+      <div class="io-fields">
+        <label class="fld chk"><input type="checkbox" id="medSedative"> 新增镇静药</label>
+        <label class="fld chk"><input type="checkbox" id="medBeta"> β 阻滞剂</label>
+        <label class="fld chk"><input type="checkbox" id="medAnti"> 抗精神病药调整</label>
+        <label class="fld chk"><input type="checkbox" id="medAf"> 房颤</label>
+      </div>
     </div>
 
-    <div class="io-field" id="fieldMed">
-      <div class="io-line">
-        <label class="io-k" for="medDose">用药量</label>
-        <input class="io-input" id="medDose" type="text" autocomplete="off"
-               placeholder="如：多奈哌齐 5 mg" aria-describedby="msgDose">
-      </div>
-      <p class="io-msg" id="msgDose" role="alert" hidden></p>
+    <div class="io-line">
+      <label class="io-k" for="medNote">备注</label>
+      <input class="io-input" id="medNote" type="text" autocomplete="off"
+             placeholder="如：加用唑吡坦 5 mg / 本周停用褪黑素">
+    </div>
+
+    <div class="io-save">
+      <span id="saveState">本机保存 · 未保存</span>
+      <button type="button" id="clearLocal" class="io-link">清空本机记录</button>
     </div>
 
     <div class="io-switch-line">
@@ -69,6 +154,18 @@
       </button>
       <span class="io-state" id="lightState">已关闭</span>
     </div>
+
+    <div class="io-line">
+      <span class="io-k">给光时刻</span>
+      <div class="io-fields">
+        <label class="fld">起 <input class="fld-time" id="cmdStart" type="time" value="07:00"></label>
+        <label class="fld">止 <input class="fld-time" id="cmdEnd" type="time" value="07:30"></label>
+        <span class="fld-lab" id="cmdDur">30 min</span>
+        <span class="fld-lab" id="cmdDose">— kEDI·h</span>
+      </div>
+    </div>
+
+    <div class="precheck" id="precheck" aria-live="polite"></div>
 
     <div class="io-axis">
       <label class="io-k" for="intensity">强度</label>
@@ -88,14 +185,14 @@
       <span class="io-val"><i class="io-swatch" id="kelvinSwatch"></i><span id="kelvinVal">4000 K</span></span>
     </div>
 
-    <p class="io-note">这里是直接控制，不经过处方门控。夜间给光仍须走 03 方案的三级确认；单日相移上限 0.5 h 不受此处影响。</p>
+    <p class="io-note" id="ioNote">直接控制，不经过处方门控；治疗窗 2.5–10 klx，低于 2.5 只作照明、不计治疗剂量。</p>
   </section>
 
   <!-- 输入与图表之间：导出记录 -->
   <div class="export-row">
     <div class="export-copy">
       <span class="ex-k">EXPORT · RECORD</span>
-      <span class="ex-hint">今日指标、建议、手填内容、光照设置与操作时间线，一个 JSON</span>
+      <span class="ex-hint">今日指标、卡片结论、手填内容、光照设置与操作时间线，一个 JSON</span>
     </div>
     <button class="btn-export" id="exportRecord" type="button">导出记录 JSON</button>
   </div>
@@ -104,8 +201,6 @@
     <div class="card-head">
       <h2>近 15 日 · 睡眠中点</h2>
       <div class="legend">
-        <span><i class="lg-base"></i>基线</span>
-        <span><i class="lg-band"></i>±1.2 SE</span>
         <span><i class="lg-today"></i>今日</span>
       </div>
     </div>
@@ -114,7 +209,7 @@
       <p class="chart-empty" id="chartEmpty">还没有数据 · 接入后这里会画出 14 日基线 + 今日</p>
       <div class="tip" id="tip" hidden></div>
     </div>
-    <div class="card-foot">单位：本地时间。点＝每日睡眠中点（设备侧分期）；虚线＝14 日常态基线中位数；色带＝±1.2 SE（本人尺子）。</div>
+    <div class="card-foot">单位：本地时间。点＝每日睡眠中点（设备侧分期）；今日点为琥珀色。</div>
   </section>
 
   <!-- 图表下方：导出图表 -->
@@ -126,7 +221,16 @@
     <button class="btn-export" id="exportCharts" type="button">导出图表</button>
   </div>
 
-  <p class="page-foot">数据来源：仿真接口，未接入真实记录。<a href="?sample=1">查看示例数据</a></p>
+  <!-- 全部数据：已封装成独立子站 -->
+  <div class="export-row">
+    <div class="export-copy">
+      <span class="ex-k">DATA · 全部数据</span>
+      <span class="ex-hint">70 名参与者 × 6 指标，按性别与年龄组整理；真实数据不入库，本地导出后查看</span>
+    </div>
+    <a class="btn-export" href="../data/index.html">打开数据 →</a>
+  </div>
+
+  <p class="page-foot">本页为合成数据（SYN-001），仅验证管线与页面结构，不构成任何精度或疗效结论。</p>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -141,6 +245,8 @@
 </dialog>
 
 <script src="data.js"></script>
+<script src="plan.js"></script>
+<script src="card.js"></script>
 <script src="today.js"></script>
 <script src="io.js"></script>
 <script src="export.js"></script>

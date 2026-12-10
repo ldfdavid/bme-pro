@@ -47,56 +47,60 @@
     return String(s).replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "");
   }
 
-  /* ---------------------------------------------------------- 记录 JSON */
+  /* ---------------------------------------------------------- 记录 JSON（契约） */
   function buildRecord() {
-    var m = T.metrics || null;
-    var im = T.imported || {};
-    var light = T.light || null;
-    var mode = T.sample ? "sample" : (T.hasData ? "device" : "empty");
+    var cg = T.caregiver || { patient_state: {}, medication: {} };
+    var P = window.TODAY_PLAN || {};
+    var pl = P.plan || {};
+    var ps = cg.patient_state || {};
+    var md = cg.medication || {};
 
     return {
-      schema: "bme1101.ops.record.v1",
-      exportedAt: nowIso(),
-      source: { page: "demo/today/", dataFile: "demo/today/data.js", mode: mode },
-      day: { date: T.date || null, dayIndex: T.dayIndex || null, baselineDays: T.baselineDays || 0 },
-      metrics: m ? {
-        sleepMidpoint: {
-          time: T.hhmm(m.sleepMidpointHours),
-          hours: round(m.sleepMidpointHours, 2),
-          baselineTime: T.hhmm(m.baselineMidpointHours),
-          deltaMinutes: Math.round(m.deltaMinutes)
-        },
-        phase: {
-          deltaMinutes: round(m.deltaMinutes, 1),
-          deltaSE: round(m.deltaSE, 2),
-          thresholdSE: m.thresholdSE,
-          thresholdMinutes: Math.round(m.thresholdMinutes),
-          sdHours: round(m.sd, 2),
-          seMinutes: round(m.se * 60, 1),
-          n: m.n
-        },
-        sleepEfficiency: {
-          ratio: round(m.efficiency, 3),
-          baselineRatio: round(m.baselineEfficiency, 3),
-          deltaPP: round((m.efficiency - m.baselineEfficiency) * 100, 1)
-        },
-        waso: {
-          minutes: m.wasoMinutes,
-          baselineMinutes: Math.round(m.baselineWasoMinutes),
-          deltaMinutes: Math.round(m.wasoMinutes - m.baselineWasoMinutes)
-        },
-        amplitude: {
-          value: round(m.amplitude, 2),
-          baseline: round(m.baselineAmplitude, 2),
-          delta: round(m.amplitude - m.baselineAmplitude, 2)
-        },
-        nap: { minutes: m.napMinutes },
-        missing: { rate: round(m.missing, 3) }
+      schema: "adlight.caregiver-input/1",
+      subject: { pid: (T.subject || {}).pid || "NA", date: (T.subject || {}).date || "" },
+      patient_state: {
+        sleep_hours: ps.sleep_hours == null ? null : ps.sleep_hours,
+        awakenings: ps.awakenings == null ? null : ps.awakenings,
+        daytime_sleepiness: ps.daytime_sleepiness == null ? null : ps.daytime_sleepiness,
+        agitation: ps.agitation || "none",
+        night_event: !!ps.night_event
+      },
+      medication: {
+        sedative_new: !!md.sedative_new,
+        beta_blocker: !!md.beta_blocker,
+        antipsychotic_change: !!md.antipsychotic_change,
+        atrial_fibrillation: !!md.atrial_fibrillation,
+        note: md.note || ""
+      },
+      manual_command: T.light && T.light.on && T.check ? {
+        start_clock: T.check.command.start_clock,
+        end_clock: T.check.command.end_clock,
+        duration_min: T.check.command.duration_min,
+        illuminance_kedi: T.check.command.illuminance_kedi,
+        dose_kedi_h: T.check.command.dose_kedi_h,
+        spectrum: T.check.command.spectrum
       } : null,
-      advice: T.advice || null,
-      inputs: { patientState: im.state || "", medication: im.med || "" },
-      light: light ? { on: !!light.on, intensityKlx: light.intensityKlx, kelvin: light.kelvin } : null,
-      changes: (T.events || []).slice(0)
+      precheck: {
+        state: (P.state && P.state.code) || "—",
+        blocked: !!(T.check && T.check.blocked),
+        checked: (T.check && T.check.checked) || "0/6",
+        issues: (T.check && T.check.issues) ? T.check.issues.map(function (i) {
+          return { rule: i.rule, checked: i.checked !== false, ok: i.ok !== false, detail: i.detail };
+        }) : []
+      },
+      base_plan: {
+        give_light: !!pl.give_light,
+        clock: pl.clock || null,
+        dose_kedi_h: pl.dose_kedi_h == null ? null : pl.dose_kedi_h
+      },
+      // 以下为本站扩展（契约消费方可忽略）
+      _ui: {
+        exportedAt: nowIso(),
+        metrics: T.metrics || null,
+        advice: T.advice || null,
+        light: T.light || null,
+        changes: (T.events || []).slice(0)
+      }
     };
   }
 
