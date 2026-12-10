@@ -18,6 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..config import DEFAULT_CONFIG, AppConfig
+from .gates import SAFE_SIGMA_H
 
 
 # 情境效度（SET，尚无文献标定）
@@ -95,7 +96,7 @@ def next_state(s: StateInput, cfg: AppConfig = DEFAULT_CONFIG) -> tuple[str, str
         return "S5", "新增镇静药/剂量变更：暂停处方"
     if s.no_valid_night_days >= cfg.safety.no_data_stop_days:
         return "S6", "连续 3 天无有效数据：停光并转人工随访"
-    if s.tau_sigma >= 3.0:
+    if s.tau_sigma >= SAFE_SIGMA_H:
         return "S6", "安全模式：冻结处方、保留监测"
     # 缺失率不单独触发 S6（与 ADR-0004 一致）：数据层面的处理由
     # 有效性门（validity_gate）负责；缺失率只在调用方文案中作记录。

@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from statistics import median
 
+from ..config import DEFAULT_CONFIG, AppConfig
+
 
 class GateDecision(str, Enum):
     """有效性门的三种出口。"""
@@ -174,50 +176,60 @@ class Degradation:
     level: str
     note: str
     factor: float
-    """对处方单日上限的折减系数：= 实际 cap / max_shift_per_day。
+    """展示用的折减系数：= 该档单日上限 / max_shift_per_day（1.0 / 0.5 / 0.0）。
 
-    由 planner 的 bias_robust_width 机制落实（σ_tau > 1.2 h 时把
-    max_shift_per_day 压到 maintenance_cap = 0.25 h，即 factor 0.5）。
+    只由 ``cli.assemble`` 写进 payload 的 ``degradation`` 节供 UI 显示；
+    ``planner.build_plan`` 不读取它，而是按 ``night.tau_sigma`` 与
+    ``planner.bias_robust_width`` 独立判档。两处判据同源，但不存在
+    「factor 被 planner 落实」的接线（2026-12-10 更正）。
     """
+
+
+#: 安全模式（S6）的 σ_tau 阈值，h。与 decision/state_machine.next_state、
+#: docs/40-safety/README.md 的表格一致。config.py 目前没有对应参数：按
+#: AGENTS.md 铁律 4，未经明确同意不擅自往参数真相源加字段，故在此单点
+#: 定义，避免 3.0 散落成多处字面量。
+SAFE_SIGMA_H = 3.0
 
 
 def degrade(
     *,
     missing_rate: float,
     tau_sigma: float,
-    bias_upper: float,
-    sigma_random: float,
-    nights: int,
+    cfg: AppConfig = DEFAULT_CONFIG,
 ) -> Degradation:
-    """按**相位不确定度**降级，而不是按缺失率降级。
+    """按**相位不确定度**降级，而不是按缺失率降级（ADR-0004）。
 
-    这是本版相对中期汇报 3.6 节的改动（见 ADR-0004）：缺失率与相位可信度
-    没有函数关系——50% 缺失但节律干净的患者，可能比 10% 缺失但相位角异常的
-    患者更可信。因此触发只按
+    ``tau_sigma`` 由调用方按 σ_tau = √(b̂² + (σ_rand/√n)²) 算好后传入
+    （``cli.assemble`` 用 ``validation.error_budget.tau_sigma``）。本函数不再
+    拿 b̂ / σ_rand / n 重算一遍——旧实现两处计算，使传入的 ``tau_sigma``
+    成为死参数（2026-12-10 修复：传 99.0 仍可能返回 normal）。
+    调用方须先按 0.001 h 量化（``round(τ, 3)``）并把同一个值交给
+    ``build_plan``，否则 (1.2, 1.2005) 区间两处档位会相反；note 用同精度显示。
+    ``missing_rate`` 只进 note 文案，不触发降级。
 
-        σ_tau = sqrt(b̂² + (σ_rand / sqrt(n))²)
-
-    缺失率仍参与有效性门的删除判断，但不再单独决定降级；``missing_rate``
-    参数保留（调用方仍传），只进 note 文案。
-
-    阈值（2026-12-10 审查修订，与 planner.bias_robust_width = 1.2 对齐）：
+    阈值与 ``planner.build_plan`` 同源同边界：
 
     | σ_tau | 降级 |
     |---|---|
-    | ≥ 3.0 h | safe（factor 0.0，冻结处方、保留监测）|
-    | 1.2–3.0 h | reduced（factor 0.5，维持档：上限压到 0.25 h）|
-    | < 1.2 h | normal（factor 1.0）|
+    | ≥ SAFE_SIGMA_H（3.0 h）| safe（factor 0.0，冻结处方、保留监测）|
+    | > bias_robust_width 且 < 3.0 h | reduced（维持档：上限压到 maintenance_cap）|
+    | ≤ bias_robust_width | normal（factor 1.0）|
 
-    说明：normal 档此前对所有分型不可达（旧阈值 1.0 与 σ_tau ≥ b̂ ≥ 1.0
-    互锁），本次修复后 stable 型多夜（σ_rand/√n → 0，σ_tau → b̂ = 1.0）
-    可触达；旧「1.0–1.5 h 降权 ×0.7」档并入维持档。
+    ``bias_robust_width`` 读 ``cfg.planner``（默认 1.2 h）；恰等于 1.2 h
+    不降档，与 planner 的 `>` 判据一致。旧「1.0–1.5 h 降权 ×0.7」档并入维持档。
     """
-    sigma_random_eff = sigma_random / max(nights, 1) ** 0.5
-    sigma = (bias_upper**2 + sigma_random_eff**2) ** 0.5
-
+    width = cfg.planner.bias_robust_width
+    cap = cfg.planner.max_shift_per_day
+    maint = cfg.planner.maintenance_cap
+    # 调用方按 0.001 h 量化后传入，note 用同精度，避免 1.2001 与 1.200 都显示
+    # 「1.20 h」却一个判维持档、一个判正常运行。
+    sigma_txt = f"{tau_sigma:.3f}"
     note_extra = f"，缺失率 {missing_rate:.0%}（仅记录，不触发降级）"
-    if sigma >= 3.0:
-        return Degradation("safe", f"σ_tau = {sigma:.2f} h，进入安全模式：冻结处方{note_extra}", 0.0)
-    if sigma >= 1.2:
-        return Degradation("reduced", f"σ_tau = {sigma:.2f} h，维持档：上限压到 0.25 h{note_extra}", 0.5)
-    return Degradation("normal", f"σ_tau = {sigma:.2f} h，正常运行{note_extra}", 1.0)
+    if tau_sigma >= SAFE_SIGMA_H:
+        return Degradation("safe", f"σ_tau = {sigma_txt} h，进入安全模式：冻结处方{note_extra}", 0.0)
+    if tau_sigma > width:
+        # cap = 0 是非法配置，但不要让它把降级路径炸成 ZeroDivisionError。
+        factor = maint / cap if cap > 0 else 0.0
+        return Degradation("reduced", f"σ_tau = {sigma_txt} h，维持档：上限压到 {maint:.2f} h{note_extra}", factor)
+    return Degradation("normal", f"σ_tau = {sigma_txt} h，正常运行{note_extra}", 1.0)

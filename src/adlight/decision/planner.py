@@ -35,6 +35,7 @@ from typing import Any, Iterable
 from ..circular import circular_distance, circular_median
 from ..config import DEFAULT_CONFIG, AppConfig, bias_upper, target_cbtmin_clock
 from . import prc_model as prc
+from .gates import SAFE_SIGMA_H
 
 
 # --------------------------------------------------------------------------- #
@@ -268,8 +269,8 @@ def build_plan(
         # 触发只按 σ_tau（ADR-0004：缺失率不单独决定降级）；
         # 缺失率只作记录，不冒充触发条件。
         triggers: list[str] = []
-        if night.tau_sigma >= 3.0:
-            triggers.append(f"σ_tau = {night.tau_sigma:.2f} h")
+        if night.tau_sigma >= SAFE_SIGMA_H:
+            triggers.append(f"σ_tau = {night.tau_sigma:.3f} h")
         if night.missing_rate > 0.5:
             triggers.append(f"缺失率 {night.missing_rate:.0%}（仅记录）")
         why = "、".join(triggers) if triggers else "安全门触发"
@@ -282,9 +283,9 @@ def build_plan(
         return Plan(date=date, give_light=False, reason=why, target_shift=0.0,
                     state="S3", mode="maintenance")
 
-    # 维持钳制：σ_tau 超过 bias_robust_width（1.2 h）即只做维持。
-    # 与 config.planner.bias_robust_width 一致；gates.degrade 的 factor
-    # 语义（= 实际 cap / max_shift_per_day）正是由这里落实的。
+    # 维持钳制：σ_tau 超过 bias_robust_width（默认 1.2 h）即只做维持。
+    # 判据直接读 cfg.planner.bias_robust_width，与 gates.degrade 同一边界（`>`）；
+    # gates.degrade.factor 只是展示用的派生量，planner 不读取、也不由它落实。
     cap = cfg.planner.max_shift_per_day
     mode = "normal"
     if night.tau_sigma > cfg.planner.bias_robust_width:
@@ -418,7 +419,7 @@ def _constraint_report(best: Candidate, night: NightContext, cfg: AppConfig) -> 
         f"τ = {best.tau:.2f} h（距 CBTmin），位于{direction}",
         f"|Δφ̂| = {abs(best.shift):.2f} h ≤ 单日上限 {p.max_shift_per_day:.2f} h",
         f"脉冲结束距就寝 {best.l_sleep:.1f} h ≥ {p.delay_to_bedtime:.1f} h",
-        f"锚点不确定度 σ_tau = {night.tau_sigma:.2f} h",
+        f"锚点不确定度 σ_tau = {night.tau_sigma:.3f} h",
         f"剂量 {best.dose:.2f} kEDI·h ≤ 可执行上限 {p.max_executable_dose:.1f} kEDI·h",
     ]
 

@@ -79,6 +79,13 @@ night_illuminance_cap = 10.0   # melanopic EDI，Brown 2022
 | 连续 3 天无有效数据 → 停光 | `decision/state_machine.py`（`next_state`） | S6 并转人工随访 |
 | 临床联锁（房颤、急性病、眼科手术） | `decision/state_machine.py`（`next_state`） | S7，一律不给光 |
 
+判据同源：`cli.assemble` 把 σ_tau 按 0.001 h 量化后，同一个值同时传给
+`gates.degrade`、`state_machine.next_state` 与 `planner.build_plan`；
+`plan_real.build_card` 是离线卡片，同样量化后传给 `degrade` 与 `NightContext`
+（不调 `next_state`，卡片里没有状态机）。两处 `degrade` 都收 `cfg`，读
+`cfg.planner.bias_robust_width`，恰等于 1.2 h 不降档，`build_plan` 用同一个
+`>` 边界。`degrade.factor` 只供 UI 展示，不回写决策。
+
 ### 执行层 `execution`
 
 | 约束 | 判定位置 | 触发后 |

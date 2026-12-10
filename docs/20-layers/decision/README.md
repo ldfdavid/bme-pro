@@ -190,16 +190,19 @@ b̂ ≥ 1.5 恒落维持档。旧值 1.0 与 σ_tau ≥ b̂ ≥ 1.0 互锁，导
 理由：缺失率与相位可信度没有函数关系。50% 缺失但节律干净的患者，可能比 10% 缺失
 但相位角异常的患者更可信。缺失率仍参与有效性门的删除判断，但不再单独决定降级。
 
-阈值（2026-12-10 审查修订，与 `bias_robust_width` 对齐；旧 1.0–1.5 h「×0.7」档并入维持档）：
+阈值（2026-12-10 二次修复，与 `planner.build_plan` 同源同边界）：
 
 | σ_tau | 降级 | factor 语义 |
 |---|---|---|
 | ≥ 3.0 h | safe：冻结处方、保留监测 | 0.0 |
-| 1.2–3.0 h | reduced：维持档，上限压到 0.25 h | 0.5 = 0.25 / 0.5 |
-| < 1.2 h | normal：纠正档可达 | 1.0 = 0.5 / 0.5 |
+| > 1.2 h 且 < 3.0 h | reduced：维持档，上限压到 0.25 h | 0.5 = 0.25 / 0.5 |
+| ≤ 1.2 h | normal：纠正档可达 | 1.0 = 0.5 / 0.5 |
 
-`factor = 实际 cap / max_shift_per_day`，由 planner 的 `bias_robust_width` 机制落实；
-`missing_rate` 参数保留（调用方仍传），只进 note 文案、不触发。
+`bias_robust_width` 读 `cfg.planner`（默认 1.2 h），恰等于 1.2 h 不降档——与
+planner 的 `>` 判据一致。σ_tau 由调用方按上式算好后传入，不再在 `degrade`
+内部重算（旧实现让 `tau_sigma` 成为死参数）。`factor = 该档单日上限 /
+max_shift_per_day` 只是展示用的派生量，由 `cli.assemble` 写进 payload 供 UI
+显示，planner 不读取；`missing_rate` 只进 note 文案、不触发。
 
 
 ## 两套状态机到底用哪套（A7）

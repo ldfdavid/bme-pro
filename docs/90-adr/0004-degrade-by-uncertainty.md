@@ -3,6 +3,7 @@
 - 状态：已采纳
 - 日期：2026-11-28
 - 影响层：decision
+- 修订：2026-12-10（与代码现状对齐，见文末）
 
 ## 背景
 
@@ -20,16 +21,25 @@
 σ_tau = sqrt(b̂² + (σ_rand/√n)²)
 ```
 
+由调用方算好后传入 `gates.degrade`（`cli.assemble` 用
+`validation.error_budget.tau_sigma`）；降级函数不再内部重算。
+
 | σ_tau | 降级 |
 |---|---|
-| < 1.0 h | normal |
-| 1.0–1.5 h | reduced（幅度 ×0.7） |
-| 1.5–3.0 h | reduced（上限压到 0.25 h，维持模式） |
-| ≥ 3.0 h | safe（冻结处方、保留监测） |
+| ≥ 3.0 h | safe（冻结处方、保留监测）|
+| > 1.2 h 且 < 3.0 h | reduced（维持档：单日上限压到 `maintenance_cap` = 0.25 h）|
+| ≤ 1.2 h | normal（纠正档可达）|
+
+1.2 h 读 `config.planner.bias_robust_width`。`gates.degrade` 与
+`planner.build_plan` 用同一个 `>` 边界：恰等于 1.2 h 不降档（2026-12-10 统一，
+旧实现用 `>=`，与 planner 在边界处不一致）。`degrade.factor` 只是展示用的
+折减系数（该档单日上限 / `max_shift_per_day`），由 CLI 写进 payload 供 UI 显示，
+planner 不读取、也不由它落实。
 
 缺失率仍参与有效性门的删除判断，但**不再单独决定降级**——`degrade` 只按 σ_tau
 触发（2026-12-10 与代码一致；早前版本把「缺失 > 50%」作为 safe 的并列触发条件，
-与「按相位不确定度降级」的口径矛盾，已删除）。
+与「按相位不确定度降级」的口径矛盾，已删除）。旧「1.0–1.5 h 幅度 ×0.7」档
+并入维持档，不再单列。
 
 ## 理由
 
@@ -42,7 +52,11 @@
 
 - 需要先给 b̂（分型上界），引入主观参数
 - 部分"数据少但节律好"的患者会比以前更早进入降权态（保守）
+- 3.0 h 安全阈值目前仍是 `gates.py` 的模块常量（与 `state_machine.next_state`
+  一致），`config.py` 没有对应参数；收编进参数真相源需要单独授权（AGENTS 铁律 4）
 
 ## 验证
 
-`tests/test_planner.py::test_maintenance_cap_when_uncertain` 校验高 σ_tau 时上限被压到 0.25 h。
+- `tests/test_gates.py`：三档、1.2 h 边界、`tau_sigma` 形参生效、阈值跟随 config
+- `tests/test_planner.py::test_maintenance_cap_when_uncertain`：高 σ_tau 时上限压到 0.25 h
+- `scripts/check_delivery.py`：README 偏倚数字复算与全仓旧口径守卫

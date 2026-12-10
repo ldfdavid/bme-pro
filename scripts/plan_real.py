@@ -203,20 +203,17 @@ def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG,
     b = bias_upper(ph, cfg)
     sigma_rand = cfg.anchor.sigma_behavioral
     tau_sigma = error_budget.tau_sigma(b, sigma_rand, len(nights))
+    # 与 cli.assemble 同口径：量化后的 σ_tau 同时传给 degrade 与 NightContext，
+    # 避免各自 round 造成档位不一致（见 cli.py 注释）。离线卡片不调 next_state。
+    tau_sigma_disp = round(tau_sigma, 3)
     missing_rate = _missing_rate(df)
-    deg = degrade(
-        missing_rate=missing_rate,
-        tau_sigma=tau_sigma,
-        bias_upper=b,
-        sigma_random=sigma_rand,
-        nights=len(nights),
-    )
+    deg = degrade(missing_rate=missing_rate, tau_sigma=tau_sigma_disp, cfg=cfg)
     freeze_triggers = []
     # 与新 degrade 语义对齐：safe 只由 σ_tau ≥ 3.0 触发（deg.level == "safe"
     # 即 σ_tau ≥ 3.0）；missing_rate 只作信息记录（degrade 的 note 已含
     # 「仅记录，不触发降级」），不进 freeze_triggers
     if deg.level == "safe":
-        freeze_triggers.append(f"σ_tau = {tau_sigma:.2f} h")
+        freeze_triggers.append(f"σ_tau = {tau_sigma_disp:.3f} h")
 
     night = planner.NightContext(
         cbtmin=(est.cbtmin - bed_clock) % 24.0,
@@ -225,7 +222,7 @@ def build_card(p: readers.Participant, tz: str, cfg=DEFAULT_CONFIG,
         phenotype=ph,
         spread_hours=round(max(spread_dir, cfg.confidence.sigma_floor), 3),
         offset=round(offset, 3),
-        tau_sigma=round(tau_sigma, 3),
+        tau_sigma=tau_sigma_disp,
         degradation=deg.level,
         missing_rate=round(missing_rate, 3),
     )

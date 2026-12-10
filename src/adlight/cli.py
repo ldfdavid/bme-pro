@@ -110,21 +110,18 @@ def assemble(
     # --- 置信度与降级 ---
     b = bias if bias is not None else bias_upper(ph, cfg)
     sigma_rand = cfg.anchor.sigma_thermal if (use_thermal and len(estimates) > 1) else cfg.anchor.sigma_behavioral
-    # degrade 调用参数保持不变：σ_tau 阈值（1.0 / 1.5 / 3.0 h）定义在
-    # decision.gates.degrade 里，修订阈值后这里自动生效，无需改调用。
-    deg = degrade(
-        missing_rate=0.18,
-        tau_sigma=error_budget.tau_sigma(b, sigma_rand, nights),
-        bias_upper=b,
-        sigma_random=sigma_rand,
-        nights=nights,
-    )
     sigma_est = error_budget.tau_sigma(b, sigma_rand, nights)
+    # 三处判据（degrade / next_state / build_plan）共用同一个量化后的 σ_tau：
+    # 调用方若各自 round，1.2001 会被 planner 收成 1.2、degrade 仍按 1.2001，
+    # 同一张卡出现「维持档 0.25 h」与「纠正档 0.5 h」。量化精度 0.001 h，
+    # 与卡片展示口径一致。阈值读 cfg.planner.bias_robust_width，改 config 三处一起生效。
+    tau_sigma_disp = round(sigma_est, 3)
+    deg = degrade(missing_rate=0.18, tau_sigma=tau_sigma_disp, cfg=cfg)
     st, st_note = next_state(
         StateInput(
             nights_available=nights,
             missing_rate=0.18,
-            tau_sigma=sigma_est,
+            tau_sigma=tau_sigma_disp,
         ),
         cfg,
     )
@@ -144,7 +141,7 @@ def assemble(
         phenotype=ph,
         spread_hours=spread,
         offset=offset,
-        tau_sigma=round(error_budget.tau_sigma(b, sigma_rand, nights), 3),
+        tau_sigma=tau_sigma_disp,
         degradation=deg.level,
     )
     plan = planner.build_plan(night, cfg, date=_date.today().isoformat())

@@ -49,10 +49,12 @@ MAX_DAILY_SHIFT_MIN = 30
 MAX_LUX = 10_000
 #: 单次照射时长上限（分钟）
 MAX_DURATION_MIN = 120
-# 连续无有效数据天数阈值：唯一来源 config.safety.no_data_stop_days；
-# 夜间辅助照明照度上限：唯一来源 config.safety.night_illuminance_cap。
-# 本模块不再自建同名常量（2026-12-10 删除 MAX_MISSING_DAYS / NIGHT_LUX_CAP，
-# 避免与 config 两个真相源）。
+# 本模块是遗留工程占位（见 README「两条实现线」），不读取 config.safety.*：
+# 连续无有效数据天数由 decision/state_machine.py 的 next_state 使用
+# （config.safety.no_data_stop_days），夜间照度上限由 execution/light.py 的
+# night_gate 使用（config.safety.night_illuminance_cap）。
+# 2026-12-10 删除本模块的 MAX_MISSING_DAYS / NIGHT_LUX_CAP 同名常量，
+# 避免与参数真相源重复；这里不再声明任何「唯一来源」的接线。
 
 
 @dataclass(frozen=True)
