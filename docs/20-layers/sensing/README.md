@@ -23,6 +23,14 @@ PhaseEstimate(cbtmin, sigma, family, branches)  # 融合结果
 **跨族校验才是可靠性证据，同族校验只能发现实现 bug。** 这句话是本层的设计前提，
 也是中期汇报 3.2 节的原文结论。
 
+### 行为锚的换算与文献依据
+
+行为锚公式：`CBTmin = 睡眠中点 + (睡眠时长/2 − 2)`（`anchors.behavioral_estimate`），
+即假设 CBTmin 落在**醒前 2 h**。文献依据（Khalsa 2003）：该文报告褪黑素分泌中点在
+醒前 4.05 h、CBTmin 在其后约 2 h → CBTmin ≈ 醒前 2 h。换算链本身仍是未标定的常数假设：
+早醒/碎片化患者的睡眠时长被截短，换算出的 CBTmin 会系统性提前，这是行为锚只作兜底、
+不作主锚的原因（ADR-0002、ADR-0005）。
+
 ## 关键实现
 
 ```python
@@ -44,13 +52,18 @@ est = anchors.fuse([beh, *thy])                            # 加权圆周中位�
 
 ```python
 diag = thermal.diagnose(distal, proximal, dpg_series, sleep=(0, 8.5), wake=8.5)
-diag.direction_ok   # 夜间 DPG 均值 − 日间 ≥ 0.4 °C；接反/贴错会立刻翻号
+diag.direction_ok   # 夜间 DPG 均值 − 日间 ≥ cfg.anchor.thermal_direction_gate（0.4 °C）；接反/贴错会立刻翻号
 diag.amplitude_ok   # 峰谷差 ≥ 0.8 °C；AD 体温调节受损时增益塌缩
 ```
 
 `direction_ok` 用**均值差**而不是谐波相位差或 12 h 相关：真实皮温是"夜间平台 + 晨降"
 的非对称波形，谐波相位会被波形形状带偏，而"夜间远端相对近端更暖"这个生理事实不受波形影响。
 （这一条改过两次实现，见 ADR-0006。）
+
+方向门槛（`cfg.anchor.thermal_direction_gate`，默认 0.4 °C）与晨降沿判定的累计降幅门槛
+（`cfg.anchor.morning_fall_drop`，默认 0.5 °C）的唯一来源在 `config.AnchorParams`
+（2026-12-10 由 thermal.py 的硬编码收编，参数真相源纪律）。`thermal.find_morning_fall` 的
+`drop` 参数为 `None` 时取 `cfg.anchor.morning_fall_drop`，显式传值优先，旧调用行为不变。
 
 远端温度低于 `distal_saturation`（25 °C）时血管收缩饱和、动态范围塌缩，该段 DPG 样本
 在方向/振幅检验与锚点定位中降权为 0（见 `thermal.trusted_dpg`），并在诊断备注里报告可信样本占比。
@@ -60,6 +73,16 @@ diag.amplitude_ok   # 峰谷差 ≥ 0.8 °C；AD 体温调节受损时增益塌�
 - 同族多分支：权重 1/σ²，但**有效 σ 取较大者**（同源，不按独立处理）
 - 跨族：加权圆周中位数；差值 > `consistency_gap`（1.5 h）判不一致 → 只用主族，σ 放大 2 倍
 - 单族估计会在 `notes` 里显式写"无跨族校验，可靠性未证明"
+
+### 圆周统计统一实现（adlight.circular）
+
+`circular_median` / `wrap_pm` / `wrap` / `circular_distance` 的单一实现源在
+`adlight.circular`（2026-12-10 收编，审查报告 P2-13）：此前 anchors 与 planner 各有一份
+`circular_median` 且算法不同（向量均值选展开原点 vs 首样本参照展开），边界行为不一致。
+anchors 改从 `..circular` 导入，并保留 `_wrap_pm = wrap_pm` 别名，`anchors.circular_median`
+与 `anchors._wrap_pm` 两个旧导入路径继续可用（validation/realdata、scripts/stratify_real）。
+实现采用「向量均值选展开原点 + 普通中位数」两步法：向量均值对离群夜敏感，只用来选展开
+原点；最终取中位数，一次 3:00 的坏夜不会把 5:00 的典型中点拉到 12:00 附近。
 
 ### 仿真注入条件（C1 / C2）
 
@@ -91,4 +114,6 @@ diag.amplitude_ok   # 峰谷差 ≥ 0.8 °C；AD 体温调节受损时增益塌�
 ## 已知缺口
 
 - 数据集无体温列 → 温度链路本期只能用合成/试点数据验证
-- Δ1、Δ2 是**待标定参数**，先验来自文献、个体标定优先
+- Δ1、Δ2 是**待标定参数**：先验为 SET（`config.AnchorParams.lag_peak / lag_fall`，无外部标定）；
+  文献只支持量级与方向——Gradisar & Lack 2004 的「手指温度领先核心约 3 h」是互相关滞后，
+  不是 CBTmin 的标定值。个体标定（DLMO 真值）优先，人群标定只消系统偏移（ADR-0006 第 3 条）

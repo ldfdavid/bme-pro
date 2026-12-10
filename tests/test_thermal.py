@@ -106,6 +106,50 @@ class TestThermal(unittest.TestCase):
         )
         self.assertTrue(any("远端 ≥ 28 °C" in n for n in diag.notes))
 
+    def test_direction_gate_reads_config(self):
+        """方向门槛读 cfg.anchor.thermal_direction_gate：自定义 cfg 覆盖后生效。"""
+        cfg = replace(
+            DEFAULT_CONFIG,
+            anchor=replace(DEFAULT_CONFIG.anchor, thermal_direction_gate=5.0),
+        )
+        diag = thermal.diagnose(
+            self.s.distal, self.s.proximal, self.d, sleep=(0.0, 8.5), wake=8.5, cfg=cfg
+        )
+        # 合成主体的夜间-日间差 ≈ 4.2 °C < 5.0 → 门槛抬高后方向检验应翻转
+        self.assertFalse(diag.direction_ok)
+        self.assertTrue(any("门槛 +5" in n for n in diag.notes))
+
+
+class TestMorningFall(unittest.TestCase):
+    """晨降沿 drop 门槛：config 来源与显式传值向后兼容。"""
+
+    @staticmethod
+    def _falling_series():
+        # 每小时降 0.1 °C：任意连续三窗累计降幅恰为 0.3，且单调下降
+        return [(float(t), 3.0 - 0.1 * t) for t in range(7)]
+
+    def test_default_drop_from_config(self):
+        # 默认 morning_fall_drop = 0.5 > 0.3 → 找不到降沿，返回窗尾
+        self.assertAlmostEqual(
+            thermal.find_morning_fall(self._falling_series(), 0.0), 6.0, places=6
+        )
+
+    def test_custom_config_drop(self):
+        cfg = replace(DEFAULT_CONFIG, anchor=replace(DEFAULT_CONFIG.anchor, morning_fall_drop=0.2))
+        # 0.3 > 0.2 → 在首个三窗（起点 0.0）判为降沿
+        self.assertAlmostEqual(
+            thermal.find_morning_fall(self._falling_series(), 0.0, cfg=cfg), 0.0, places=6
+        )
+
+    def test_explicit_drop_overrides_config(self):
+        cfg = replace(DEFAULT_CONFIG, anchor=replace(DEFAULT_CONFIG.anchor, morning_fall_drop=0.2))
+        # 显式 drop=0.4 > 0.3 → 找不到降沿；cfg 的 0.2 不生效（显式优先）
+        self.assertAlmostEqual(
+            thermal.find_morning_fall(self._falling_series(), 0.0, drop=0.4, cfg=cfg),
+            6.0,
+            places=6,
+        )
+
 
 class TestFusion(unittest.TestCase):
     def _est(self, cbtmin, sigma, family, method="m"):
@@ -120,6 +164,15 @@ class TestFusion(unittest.TestCase):
         fused = anchors.fuse([self._est(2.0, 1.45, "behavioral"), self._est(5.0, 0.6, "thermal")])
         self.assertFalse(fused.consistent)
         self.assertGreater(fused.sigma, 0.6)
+
+    def test_inconsistent_family_label_is_main_family(self):
+        """不一致时 family 标签必须是主族（σ 最小者），与列表插入顺序无关。"""
+        beh = self._est(2.0, 1.45, "behavioral")
+        thy = self._est(5.0, 0.6, "thermal")
+        fused = anchors.fuse([beh, thy])  # behavioral 在前、thermal 更可信
+        self.assertFalse(fused.consistent)
+        self.assertEqual(fused.family, "thermal")
+        self.assertAlmostEqual(fused.cbtmin % 24, 5.0, places=6)
 
     def test_single_family_flags_unproven(self):
         fused = anchors.fuse([self._est(3.0, 1.45, "behavioral")])

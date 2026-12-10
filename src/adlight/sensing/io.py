@@ -75,12 +75,17 @@ def to_grid(df: pd.DataFrame, freq: str = "1h", columns=("activity", "hr")) -> p
     """把不规则时间序列重采样到等间隔网格（默认 1 h），缺失保持 NaN。
 
     与 ``resample().mean()`` 的区别：本函数不填补、不做插值，缺失即 NaN，
-    以便下游显式计算缺失率。
+    以便下游显式计算缺失率；``gap`` 列标记「该网格内源数据为零行」的空窗。
     """
     s = df.set_index("timestamp").sort_index()
     out = s[list(columns)].resample(freq).mean()
-    out["gap"] = s["timestamp"].resample(freq).count() == 0
+    out["gap"] = s.index.to_series().resample(freq).count() == 0
     return out.reset_index()
+    # 为什么 gap 用 s.index 重采样计数而不是 s["timestamp"]：
+    # set_index 之后 timestamp 已变成索引、不再是列（直接取列会
+    # KeyError: 'timestamp'）；对索引本身 resample().count() 统计每窗的
+    # 源数据行数，行数为 0 的窗即「源数据空窗」——mean() 对空窗给 NaN，
+    # 两者互相印证，但只有行计数能区分「空窗」与「有行但值为 NaN」。
     # 为什么不填、不插值：缺失率是质量分级（λ）的直接输入，
     # 插值会凭空消灭缺失，下游 λ 就会给错误权重；缺失必须保持为 NaN，
     # 让缺失率与注入条件一一对应。

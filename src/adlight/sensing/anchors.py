@@ -22,9 +22,14 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from statistics import median
 
+from ..circular import circular_median, wrap_pm
 from ..config import DEFAULT_CONFIG, AnchorParams, AppConfig
+
+#: 向后兼容别名：validation/realdata.py 与 scripts/stratify_real.py 从
+#: ``anchors`` 导入 ``_wrap_pm``；圆周统计收编进 ``..circular``（2026-12-10，
+#: 审查报告 P2-13）后保留该名字，行为与 ``circular.wrap_pm`` 完全一致。
+_wrap_pm = wrap_pm
 
 
 # --------------------------------------------------------------------------- #
@@ -33,30 +38,6 @@ from ..config import DEFAULT_CONFIG, AnchorParams, AppConfig
 def to_minutes(hours: float) -> float:
     """小时 → 自 00:00 起的分钟（保留 24 h 周期）。"""
     return (hours % 24.0) * 60.0
-
-
-def circular_median(hours: list[float], period: float = 24.0) -> float:
-    """圆周中位数：避免跨午夜时偏到 12:00。
-
-    做法是把每个值映射到单位圆，取向量和的辐角，再在邻域内取中位数。
-    """
-    if not hours:
-        raise ValueError("empty series")
-    ang = [2 * math.pi * (h % period) / period for h in hours]
-    mx = sum(math.cos(a) for a in ang) / len(ang)
-    my = sum(math.sin(a) for a in ang) / len(ang)
-    center = (math.atan2(my, mx) % (2 * math.pi)) * period / (2 * math.pi)
-    # 在中心 ±period/2 的展开域内取中位数
-    unwrapped = [center + _wrap_pm(h - center, period) for h in hours]
-    return median(unwrapped) % period
-    # 为什么分两步：向量均值对离群夜敏感，只用来选「展开原点」；
-    # 最终取中位数，一次 3:00 的坏夜不会把 5:00 的典型中点拉到 12:00 附近。
-
-
-def _wrap_pm(x: float, period: float) -> float:
-    """把差值折到 (-period/2, period/2]。"""
-    x = (x + period / 2) % period - period / 2
-    return x
 
 
 # --------------------------------------------------------------------------- #
@@ -280,9 +261,13 @@ def fuse(estimates: list[AnchorEstimate], cfg: AppConfig = DEFAULT_CONFIG) -> Ph
     return PhaseEstimate(
         cbtmin=val % 24.0,
         sigma=sigma,
-        family="fused" if consistent else family_est[0].family,
+        family="fused" if consistent else main.family,
         branches=estimates,
         consistent=consistent,
         notes=notes,
         diagnostics={"family_gap_h": round(gap, 3)},
     )
+    # 为什么不一致分支的 family 取 main.family 而不是 family_est[0].family：
+    # family_est 的顺序来自 families 字典的插入顺序，与可信度无关；不一致
+    # 时数值、σ、notes 全部来自 main（σ 最小者），标签必须与它们同源，
+    # 否则下游按 family 解读相位时会误以为主族是「先插入」的那个族。

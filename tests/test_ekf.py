@@ -10,6 +10,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from adlight.config import DEFAULT_CONFIG  # noqa: E402
 from adlight.sensing.phase import init_from_cosinor  # noqa: E402
 from adlight.sensing.phase.ekf import GatedEKF, run_gated_ekf  # noqa: E402
 from adlight.metrics import circular_mae  # noqa: E402
@@ -68,6 +69,35 @@ class TestGatedEKF(unittest.TestCase):
         center = (lo + width / 2) % 24.0
         self.assertLess(abs((center - ekf.phase_hours + 12) % 24 - 12), 1e-9)
         self.assertGreater(width, 0.5)
+
+    def test_noise_defaults_come_from_config(self):
+        """q_*、r_obs、p0 的默认值解析自 DEFAULT_CONFIG.ekf（唯一来源）。"""
+        ekf = GatedEKF(theta0=3.0, amp0=0.4, base0=0.3)
+        p = DEFAULT_CONFIG.ekf
+        self.assertEqual(ekf.q_theta, p.q_theta)
+        self.assertEqual(ekf.q_amp, p.q_amp)
+        self.assertEqual(ekf.q_base, p.q_base)
+        self.assertEqual(ekf.r_obs, p.r_obs)
+        self.assertTrue(np.allclose(np.diag(ekf.P), [p.p0_theta, p.p0_amp, p.p0_base]))
+
+    def test_explicit_noise_params_unchanged(self):
+        """显式传参行为与收编前完全一致，不被 config 默认值覆盖。"""
+        ekf = GatedEKF(
+            theta0=3.0,
+            amp0=0.4,
+            base0=0.3,
+            q_theta=0.5,
+            q_amp=2e-5,
+            q_base=3e-5,
+            r_obs=0.7,
+            p0=(1.0, 2e-6, 3e-6),
+        )
+        self.assertEqual(ekf.q_theta, 0.5)
+        self.assertEqual(ekf.q_amp, 2e-5)
+        self.assertEqual(ekf.q_base, 3e-5)
+        self.assertEqual(ekf.r_obs, 0.7)
+        self.assertTrue(np.allclose(np.diag(ekf.P), [1.0, 2e-6, 3e-6]))
+        self.assertTrue(np.allclose(np.diag(ekf.Q_unit), [0.25, 4e-10, 9e-10]))
 
 
 if __name__ == "__main__":

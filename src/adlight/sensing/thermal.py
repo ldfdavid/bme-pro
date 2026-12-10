@@ -245,13 +245,15 @@ def diagnose(
     night_mean = sum(night_vals) / len(night_vals) if night_vals else 0.0
     day_mean = sum(day_vals) / len(day_vals) if day_vals else 0.0
     diff = night_mean - day_mean
-    direction_ok = diff >= 0.4
+    direction_ok = diff >= cfg.anchor.thermal_direction_gate
     # 为什么方向检验用「夜间均值 − 日间均值」而不是谐波相位差或 12 h 相关：
     # 真实皮温是「夜间平台 + 晨降」的非对称波形，谐波相位与相关系数都被
     # 波形形状带偏；「夜间远端相对近端更暖」这个生理事实不受波形影响。
     # 前两版实现（谐波相位差、12 h 平移相关）都因此翻车，见 ADR-0006 备注。
     # 为什么日间窗取醒来后 4 h：避开傍晚远端再次升温的时段，只比「平台期
     # vs 白昼」这一对最干净的对照。
+    # 为什么门槛从 cfg.anchor.thermal_direction_gate 读：阈值唯一来源在
+    # config（参数真相源纪律，2026-12-10 由硬编码 0.4 收编）。
 
     vals = [v for _, v in trusted]
     amp = (max(vals) - min(vals)) if vals else 0.0
@@ -261,7 +263,7 @@ def diagnose(
 
     notes: list[str] = []
     notes.append(f"远端 ≥ {sat:g} °C 的可信样本占比 {frac:.0%}")
-    notes.append(f"夜间-日间 DPG 差 {diff:+.2f} °C（门槛 +0.40）")
+    notes.append(f"夜间-日间 DPG 差 {diff:+.2f} °C（门槛 +{cfg.anchor.thermal_direction_gate:g}）")
     notes.append(f"参考量：12 h 平移相关 r = {r12:.2f}，谐波相位差 {gap:.2f} h")
     if not direction_ok:
         notes.append("DPG 夜间未高于日间：通道可能接反，或近端未贴在躯干")
@@ -302,11 +304,24 @@ def find_dpg_peak(dpg_series: Series, start: float, end: float) -> float:
     # k=6 的居中滑动平均只压短时抖动，峰位本身是小时尺度，不受影响。
 
 
-def find_morning_fall(dpg_series: Series, start: float, drop: float = 0.5, step: float = 1 / 6) -> float:
+def find_morning_fall(
+    dpg_series: Series,
+    start: float,
+    drop: float | None = None,
+    step: float = 1 / 6,
+    *,
+    cfg: AppConfig = DEFAULT_CONFIG,
+) -> float:
     """晨降沿起点：连续三个窗口下降且累计 > drop 的时刻。
 
     标志夜间散热窗结束、CBT 已过最低点开始回升。
+
+    ``drop`` 为 None 时取 ``cfg.anchor.morning_fall_drop``（阈值唯一来源
+    在 config，2026-12-10 由硬编码 0.5 收编）；显式传值优先，
+    旧调用 ``find_morning_fall(series, start, 0.5)`` 行为不变。
     """
+    if drop is None:
+        drop = cfg.anchor.morning_fall_drop
     win = sorted([(t, v) for t, v in dpg_series if t >= start])
     if len(win) < 4:
         raise ValueError("not enough points")

@@ -19,6 +19,13 @@ A 为振幅，B 为基线（mesor）。观测方程在时刻 t 为
 「cosinor 只做基线与对照、最终相位由滤波给出」的实现方式。
 
 观测权重 λ 来自 :mod:`adlight.quality`：R_eff = R/λ；λ = 0（D 级）时跳过更新。
+
+噪声参数唯一来源
+----------------
+q_theta / q_amp / q_base / r_obs / p0 的唯一来源为 ``config.EKFParams``
+（2026-12-10 收编，参数真相源纪律）：``GatedEKF`` 的对应字段默认 ``None``，
+在 ``__post_init__`` 里解析到 ``DEFAULT_CONFIG.ekf``；显式传参与收编前
+行为完全一致。
 """
 
 from __future__ import annotations
@@ -27,6 +34,8 @@ from dataclasses import dataclass
 from math import erf, sqrt
 
 import numpy as np
+
+from ...config import DEFAULT_CONFIG
 
 TWO_PI = 2.0 * np.pi
 DEFAULT_PERIOD_H = 24.0
@@ -48,23 +57,39 @@ class GatedEKF:
     theta0 : 初始 acrophase（小时，[0, 24)）
     amp0, base0 : 基线先验给出的振幅与基线
     period_h : 节律周期（小时）
-    q_theta : acrophase 漂移的过程噪声（小时/√h）
-    q_amp, q_base : 振幅与基线的过程噪声，默认极小（视为常量）
-    r_obs : 观测噪声方差
-    p0 : 初始协方差；标量或 (θ, A, B) 三元组
+    q_theta : acrophase 漂移的过程噪声（小时/√h）；None 时取 config.EKFParams.q_theta
+    q_amp, q_base : 振幅与基线的过程噪声，默认极小（视为常量）；None 时取 config 对应值
+    r_obs : 观测噪声方差；None 时取 config.EKFParams.r_obs
+    p0 : 初始协方差；标量或 (θ, A, B) 三元组；None 时取 config.EKFParams 的
+         (p0_theta, p0_amp, p0_base)
     """
 
     theta0: float = 0.0
     amp0: float = 1.0
     base0: float = 0.0
     period_h: float = DEFAULT_PERIOD_H
-    q_theta: float = 0.01
-    q_amp: float = 1e-5
-    q_base: float = 1e-5
-    r_obs: float = 0.05
-    p0: float | tuple[float, float, float] = (0.25, 1e-6, 1e-6)
+    q_theta: float | None = None
+    q_amp: float | None = None
+    q_base: float | None = None
+    r_obs: float | None = None
+    p0: float | tuple[float, float, float] | None = None
 
     def __post_init__(self) -> None:
+        ekf_cfg = DEFAULT_CONFIG.ekf
+        if self.q_theta is None:
+            self.q_theta = ekf_cfg.q_theta
+        if self.q_amp is None:
+            self.q_amp = ekf_cfg.q_amp
+        if self.q_base is None:
+            self.q_base = ekf_cfg.q_base
+        if self.r_obs is None:
+            self.r_obs = ekf_cfg.r_obs
+        if self.p0 is None:
+            self.p0 = (ekf_cfg.p0_theta, ekf_cfg.p0_amp, ekf_cfg.p0_base)
+        # 为什么字段默认 None、在 __post_init__ 里解析，而不是直接把 config
+        # 值写进类默认：dataclass 默认值在类定义时只求值一次，此后 config
+        # 的任何改动（自定义 cfg、敏感性分析）都不会反映到新实例上；
+        # None + 运行时解析保证「唯一来源」在每次构造时都成立。
         self.x = np.array([float(np.mod(self.theta0, self.period_h)), self.amp0, self.base0], dtype=float)
         diag = np.broadcast_to(np.asarray(self.p0, dtype=float), (3,)).copy()
         self.P = np.diag(diag).astype(float)
