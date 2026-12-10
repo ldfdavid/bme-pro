@@ -392,6 +392,48 @@ class TargetParams:
 
 
 @dataclass(frozen=True)
+class BaselineParams:
+    """个体相位基线的融合参数：稳定期基线 B 与最近一夜 Y 的加权。
+
+    设计意图
+    --------
+    相位估计有两个来源，误差性质不同：
+
+    - **个体基线 B**：稳定期 n 夜的中位数，随机误差 ≈ σ_rand/√n，慢但稳；
+    - **最近一夜 Y**：最新估计，随机误差 ≈ σ_rand（含质量权重 λ），快但抖。
+
+    按逆方差加权（``w ∝ 1/σ²``）在给定权重和约束下最小化方差，
+    等价于"平时以基线为准、昨日只做微调"。真实变化（换药、感染、时差）
+    由变点检测走快通道，避免基线把急性变化抹平。
+
+    边界（必须写进报告）
+    --------------------
+    B 与 Y 共享同一个不可观测的系统偏倚 b，加权**只压随机项、不压 b**；
+    因此对外只能说"降低随机误差与单夜扰动"，不能说"提高相位准确性"。
+    """
+
+    min_nights: int = 7
+    """建立基线所需的最少有效夜数（SET，与状态机 S2 的「方向判定需 ≥7 夜」同口径）。"""
+    max_sigma: float = 0.55
+    """可接受基线的最大标准误，h（SET，可严格推出）。
+
+    = sigma_behavioral / √7 = 1.45 / 2.6458 = 0.548 → 0.55。
+    """
+    yesterday_weight_floor: float = 0.2
+    """昨日估计的权重下限（SET）。
+
+    纯逆方差在 n_B=14、σ_Y=1.45 时给出 w_Y≈0.07，对真实急性变化太迟钝；
+    设 0.2 的下限让昨日始终保留可感知的影响，再靠变点检测兜住大跳变。
+    """
+    change_point_k: float = 2.0
+    """变点判据：|Y − B| 超过 k·√(σ_B² + σ_Y²) 视为可疑（SET，与「偏离 ≥2 SD」同口径）。"""
+    change_point_nights: int = 3
+    """连续多少夜满足变点判据才改走快通道（SET）；有明确事件（跌倒/换药）时立即生效。"""
+    change_weight: float = 0.5
+    """快通道下昨日估计的权重（SET）；此时相当于"新旧各半"，再由变点确认后重锚。"""
+
+
+@dataclass(frozen=True)
 class AppConfig:
     prc: PRCParams = field(default_factory=PRCParams)
     anchor: AnchorParams = field(default_factory=AnchorParams)
@@ -399,6 +441,7 @@ class AppConfig:
     target: TargetParams = field(default_factory=TargetParams)
     safety: SafetyParams = field(default_factory=SafetyParams)
     confidence: ConfidenceParams = field(default_factory=ConfidenceParams)
+    baseline: BaselineParams = field(default_factory=BaselineParams)
 
     def to_dict(self) -> dict[str, Any]:
         """给 UI 与 JSON 输出用的可序列化视图。"""
