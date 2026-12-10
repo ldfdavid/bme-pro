@@ -25,6 +25,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field, replace
 from typing import Any, Iterable
 
@@ -172,6 +173,95 @@ def phase_offset(
     """
     baseline = target_cbtmin_clock(tendency, cfg)
     return (estimated_clock - baseline + 12.0) % 24.0 - 12.0
+
+
+# --------------------------------------------------------------------------- #
+# 个体基线：稳定期 B 与最近一夜 Y 的加权
+# --------------------------------------------------------------------------- #
+@dataclass(frozen=True)
+class PhaseBaseline:
+    """稳定期相位基线（数夜中位数 + 标准误）。"""
+
+    cbtmin_clock: float
+    sigma: float
+    n_nights: int
+    established_at: str = ""
+    epoch: int = 0
+
+
+@dataclass(frozen=True)
+class BlendResult:
+    """B 与 Y 融合后的相位、权重与模式（写进卡片与审计用）。"""
+
+    phase: float
+    w_baseline: float
+    w_yesterday: float
+    mode: str
+    delta: float
+
+
+def build_baseline(
+    cbtmin_clocks: Iterable[float],
+    *,
+    established_at: str = "",
+    epoch: int = 0,
+    cfg: AppConfig = DEFAULT_CONFIG,
+) -> PhaseBaseline | None:
+    """用稳定期若干夜建立基线；夜数或标准误不达标时返回 ``None``。"""
+    vals = list(cbtmin_clocks)
+    n = len(vals)
+    if n < cfg.baseline.min_nights:
+        return None
+    sigma = cfg.anchor.sigma_behavioral / math.sqrt(n)
+    if sigma > cfg.baseline.max_sigma:
+        return None
+    return PhaseBaseline(_circular_median(vals), sigma, n, established_at, epoch)
+
+
+def blend_phase(
+    baseline: PhaseBaseline | None,
+    yesterday_clock: float,
+    sigma_yesterday: float,
+    *,
+    consecutive_anomalies: int = 0,
+    event_hint: bool = False,
+    cfg: AppConfig = DEFAULT_CONFIG,
+) -> BlendResult:
+    """按逆方差加权把「稳定期基线 B」与「最近一夜 Y」合成当前相位 θ̂。
+
+    公式（权重和为 1）：
+
+        w_Y = (1/σ_Y²) / (1/σ_B² + 1/σ_Y²)，再取 max(w_Y, yesterday_weight_floor)
+        θ̂  = B + w_Y · wrap(Y − B)
+
+    快通道：``|Y−B| > k·√(σ_B²+σ_Y²)`` 且连续 ``change_point_nights`` 夜成立，
+    或有明确事件（跌倒/换药）→ 权重提到 ``change_weight``，``mode="change"``。
+
+    边界：B 与 Y 共享同一个不可观测的系统偏倚，加权**只压随机项、不压偏倚**；
+    因此对外只能说「降低随机误差与单夜扰动」，不能说「提高相位准确性」。
+    """
+    y = yesterday_clock % 24.0
+    if baseline is None:
+        return BlendResult(y, 0.0, 1.0, "yesterday_only", 0.0)
+    if sigma_yesterday <= 0.0 or not math.isfinite(sigma_yesterday):
+        return BlendResult(baseline.cbtmin_clock, 1.0, 0.0, "baseline_only", 0.0)
+
+    b = cfg.baseline
+    sb2 = baseline.sigma ** 2
+    sy2 = sigma_yesterday ** 2
+    w_y = (1.0 / sy2) / (1.0 / sb2 + 1.0 / sy2)
+    w_y = max(w_y, b.yesterday_weight_floor)
+
+    delta = (y - baseline.cbtmin_clock + 12.0) % 24.0 - 12.0
+    sigma_d = math.sqrt(sb2 + sy2)
+    anomalous = abs(delta) > b.change_point_k * sigma_d
+    mode = "blended"
+    if event_hint or (anomalous and consecutive_anomalies + 1 >= b.change_point_nights):
+        w_y = max(w_y, b.change_weight)
+        mode = "change"
+
+    theta = (baseline.cbtmin_clock + w_y * delta) % 24.0
+    return BlendResult(theta, 1.0 - w_y, w_y, mode, delta)
 
 
 def target_shift(night: NightContext, cfg: AppConfig = DEFAULT_CONFIG) -> tuple[float, str]:
