@@ -25,7 +25,7 @@ def night(**kw) -> NightContext:
         sleep_end=8.5,
         bed_clock=22.0,
         phenotype="delayed",
-        se_hours=0.53,
+        spread_hours=0.53,
         offset=1.2,
         tau_sigma=0.9,
     )

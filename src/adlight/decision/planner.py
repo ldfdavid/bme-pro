@@ -46,13 +46,15 @@ class NightContext:
     sleep_start: float = 0.0
     bedtime_next: float = 24.0
     phenotype: str = "stable"
-    se_hours: float = 0.53
-    """本人 SE（≥7 夜），把阈值写成相对量。"""
+    spread_hours: float = 0.53
+    """逐夜相位估计的离散度 SD（≥7 夜），不是标准误 SE；阈值写成相对量。"""
     offset: float = 0.0
     """当前相位相对目标相位的偏移，h（正为延迟）。"""
     tau_sigma: float = 1.45
     """锚点总不确定度 σ_tau（含偏倚与随机项），h。"""
     degradation: str = "normal"
+    missing_rate: float = 0.0
+    """观测日历跨度内缺失夜的比例，供安全模式文案按实际触发条件生成。"""
     clinical_interlock: bool = False
 
     def clock(self, t: float) -> float:
@@ -180,16 +182,16 @@ def target_shift(night: NightContext, cfg: AppConfig = DEFAULT_CONFIG) -> tuple[
     策略优先级（汇报 3.4 节）：安全 > 碎片化 > 方向 > 幅度。
     """
     cap = cfg.planner.max_shift_per_day
-    ratio = abs(night.offset) / night.se_hours if night.se_hours > 0 else 0.0
+    ratio = abs(night.offset) / night.spread_hours if night.spread_hours > 0 else 0.0
 
     if night.phenotype in ("fragmented", "mixed"):
         return 0.0, "碎片化型：不追相位差，改用固定时间锚点重建规律"
     if ratio <= 0.4:
-        return 0.0, "偏移 ≤ 0.4 SE，判稳定，无需纠正"
+        return 0.0, "偏移 ≤ 0.4 离散度(SD)，判稳定，无需纠正"
 
     want = max(-cap, min(cap, -night.offset))
     bound = "纠正档" if ratio > 1.2 else "微调档"
-    return want, f"{bound}（偏移 {ratio:.1f} SE），目标相移 {want:+.2f} h"
+    return want, f"{bound}（偏移 {ratio:.1f} 离散度(SD)），目标相移 {want:+.2f} h"
 
 
 # --------------------------------------------------------------------------- #
@@ -269,8 +271,14 @@ def build_plan(
         return Plan(date=date, give_light=False, reason="S7 临床联锁生效：停光并转人工随访",
                     state="S7", mode="frozen")
     if night.degradation == "safe":
+        triggers = []
+        if night.tau_sigma >= 3.0:
+            triggers.append(f"σ_tau = {night.tau_sigma:.2f} h")
+        if night.missing_rate > 0.5:
+            triggers.append(f"缺失率 = {night.missing_rate:.0%}")
+        why = "、".join(triggers) if triggers else "安全门触发"
         return Plan(date=date, give_light=False,
-                    reason=f"安全模式：σ_tau = {night.tau_sigma:.2f} h（或缺失率 > 50%），冻结处方、保留监测",
+                    reason=f"安全模式：{why}，冻结处方、保留监测",
                     state="S6", mode="frozen")
 
     target, why = target_shift(night, cfg)

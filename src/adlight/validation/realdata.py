@@ -282,7 +282,7 @@ def classify(
     # （n 越大越显著），那是统计单位错误。方向只在「相对队列」的意义上成立，
     # 不能当作临床分型（临床分型要 CBTmin 目标基线，真实数据没有）。
     se = spread
-    direction = DirectionInput(offset_hours=offset, se_hours=max(se, 1e-3))
+    direction = DirectionInput(offset_hours=offset, spread_hours=max(se, 1e-3))
 
     eff = mean(n.efficiency for n in current)
     waso = mean(n.waso_min for n in current)
@@ -304,7 +304,7 @@ def classify(
         "pid": pid,
         "phenotype": key,
         "direction_offset_h": round(offset, 3),
-        "direction_se_h": round(float(se), 3),
+        "direction_spread_h": round(float(se), 3),
         "cbtmin_proxy": round(subj_cbtmin, 2),
         "reasons": ";".join(reasons) if reasons else "",
     }

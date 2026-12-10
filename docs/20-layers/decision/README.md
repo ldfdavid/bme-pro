@@ -86,7 +86,7 @@ planner.py      给光点反解（约束 + 反解 + 排序 + 弃权）
 
 | 维度 | 输入 | 数据来源 | 阈值来源 |
 |---|---|---|---|
-| 方向 | `offset / 逐夜估计的离散度` | 逐夜睡眠结构 → 行为锚 | `DirectionInput`：1.2 SE 判方向 |
+| 方向 | `offset / 逐夜估计的离散度` | 逐夜睡眠结构 → 行为锚 | `DirectionInput`：1.2 倍离散度(SD) 判方向 |
 | 睡眠效率 | 最近一夜 vs 本人基线 | `Sleep_state` 的睡眠分期 | `gates.Baseline`（中位数 + 四分位带）|
 | WASO | 最近一夜 vs 本人上界 | `Sleep_state` 的 wake 段 | 同上 |
 | 觉醒次数 | 最近一夜 vs 本人上界 | `Sleep_state` 的 wake 段计数 | 同上 |
@@ -151,3 +151,22 @@ w(τ)  = 1 − exp(−d² / 2),  d = 到 CBTmin 的圆周距离
 
 理由：缺失率与相位可信度没有函数关系。50% 缺失但节律干净的患者，可能比 10% 缺失
 但相位角异常的患者更可信。缺失率仍参与有效性门的删除判断，但不再单独决定降级。
+
+
+## 两套状态机到底用哪套（A7）
+
+| | `decision/prc.py` 的 S0–S9 | `decision/state_machine.py` 的 S0–S7 |
+|---|---|---|
+| 用途 | 合成仿真的状态占位，服务 `scripts/run_simulation.py` | 临床安全状态，`cli.assemble` / `scripts/plan_real.py` 走这套 |
+| 谁调用 | `simulate.py` 与旧仿真脚本 | `cli.py:24` 导入 `StateInput, next_state`；降级判据 `gates.degrade` |
+| S7 语义 | 只提示不停光 | 临床联锁（房颤、急性病），一律不给光 |
+| 是否进处方 | 否 | 是 |
+
+判据：**看 `plan.give_light` 从哪条链出来**。现行处方链是
+`cli.assemble` → `planner.build_plan`，它导入 `state_machine` 的 `next_state`
+与 `gates.degrade`，不导入 `prc.py` 的状态机；`planner.py:32` 导入的
+`prc_model` 是反解用的双高斯模型，与 `prc.py` 的正弦占位不是一回事。
+`prc.py` 的 S0–S9 只在合成仿真里推进，接口稳定但**不是处方状态**。
+本报告 3.x 写到的 S3 / S6 / S7 一律指 `state_machine.py` 那一套。
+
+`prc.py` 的 S7 与 `clinical_interlock` 语义冲突是另一条独立缺陷，见 ADR-0007 备注。

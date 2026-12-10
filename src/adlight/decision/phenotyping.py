@@ -26,11 +26,12 @@ PHENOTYPES = {
 @dataclass(frozen=True)
 class DirectionInput:
     offset_hours: float
-    se_hours: float
+    spread_hours: float
+    """逐夜相位估计的离散度 SD，**不是**标准误 SE；用 σ/√n 会让阈值随夜数塌缩。"""
 
     @property
     def ratio(self) -> float:
-        return abs(self.offset_hours) / self.se_hours if self.se_hours > 0 else 0.0
+        return abs(self.offset_hours) / self.spread_hours if self.spread_hours > 0 else 0.0
 
     def label(self) -> str:
         if self.ratio > 1.2:
@@ -50,8 +51,9 @@ class FeatureInput:
     awakenings_p90: float
     nap_min: float
     nap_p90: float
-    amplitude: float
-    amplitude_baseline: float
+    amplitude: float | None
+    amplitude_baseline: float | None
+    """振幅与基线；任一为 None 表示该维度不可用，不参与判断。"""
 
 
 def phenotype(direction: DirectionInput, f: FeatureInput) -> tuple[str, list[str]]:
@@ -62,17 +64,20 @@ def phenotype(direction: DirectionInput, f: FeatureInput) -> tuple[str, list[str
     if f.sleep_efficiency <= f.sleep_efficiency_baseline - f.sleep_efficiency_baseline * 0.12:
         fragmented = True
         reasons.append("睡眠效率较本人基线降 ≥ 1 SD 量级")
-    if f.waso_min >= f.waso_p90:
+    # 「超 90 分位」用严格大于：某个维度只有单个基线值时，p90 会退化成该值本身，
+    # 用 >= 会把「等于本人基线」误判为碎片化。
+    if f.waso_min > f.waso_p90:
         fragmented = True
         reasons.append("入睡后觉醒超本人 90 分位")
-    if f.awakenings >= f.awakenings_p90:
+    if f.awakenings > f.awakenings_p90:
         fragmented = True
         reasons.append("觉醒次数超本人 90 分位")
-    if f.nap_p90 > 0 and f.nap_min >= f.nap_p90:
+    if f.nap_p90 > 0 and f.nap_min > f.nap_p90:
         fragmented = True
         reasons.append("日间小睡超本人 90 分位")
 
-    low_amp = f.amplitude <= f.amplitude_baseline - f.amplitude_baseline * 0.12
+    amp_available = f.amplitude is not None and f.amplitude_baseline is not None
+    low_amp = amp_available and f.amplitude <= f.amplitude_baseline - f.amplitude_baseline * 0.12
     if low_amp:
         reasons.append("昼夜活动振幅较本人基线降 ≥ 1 SD 量级")
 
@@ -85,10 +90,12 @@ def phenotype(direction: DirectionInput, f: FeatureInput) -> tuple[str, list[str
             return "mixed", reasons
         return "fragmented", reasons
     if d in ("delayed", "advanced"):
-        return d, reasons + [f"偏移 {direction.ratio:.1f} SE，超 1.2 SE 判方向"]
-    if low_amp and abs(direction.ratio) < 0.4:
+        return d, reasons + [f"偏移 {direction.ratio:.1f} 离散度(SD)，超 1.2 判方向"]
+    if low_amp and direction.ratio < 0.4:
         return "low_amplitude", reasons
-    return "stable", reasons + ["三维均在阈内"]
+    if amp_available:
+        return "stable", reasons + ["三维均在阈内"]
+    return "stable", reasons + ["振幅不可用，未参与；方向与睡眠连续性两维在阈内"]
 
 
 def strategy(p: str) -> str:

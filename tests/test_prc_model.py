@@ -52,7 +52,8 @@ class TestDose(unittest.TestCase):
         self.assertIsNone(prc.inverse_dose(3.7, 0.3))
 
     def test_inverse_beyond_saturation_is_none(self):
-        # 目标超过 K=1 时的极限相移 → 不可达，必须剔除而不是截断
+        # 目标超过 K=1 时的极限相移 → 物理不可达，返回 None
+        # （剂量超单次上限由 planner 按上限截断，不是在这里剔除）
         self.assertIsNone(prc.inverse_dose(3.7, -5.0))
 
 

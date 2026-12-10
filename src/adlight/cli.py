@@ -36,7 +36,7 @@ def assemble(
     bias: float | None = None,
     use_thermal: bool = True,
     offset: float | None = None,
-    tendency: str = "auto",
+    tendency: str = "typical",
     scenario: str = "delayed",
     seed: int = 42,
     cfg: AppConfig = DEFAULT_CONFIG,
@@ -76,17 +76,18 @@ def assemble(
     # --- 目标基线 → 相位差（未显式指定 offset 时由基线算）---
     requested_tendency = tendency
     if tendency == "auto":
-        # 自动化判倾向：用融合后的 CBTmin 作代理（真正的干预前病史由调用方传入）
+        # 仅演示用的代理：拿当次融合 CBTmin 反推倾向会自指（基线跟着患者跑），
+        # 真实决策必须由调用方传干预前病史给出的 tendency；见 plan_real.py。
         tendency = planner.classify_tendency([est.cbtmin], cfg)
     baseline_clock = target_cbtmin_clock(tendency, cfg)
     if offset is None:
         offset = planner.phase_offset(est.cbtmin, tendency, cfg)
 
     # --- 分型 ---
-    se = 0.53
+    spread = 0.53
     d = {
         "offset_hours": offset,
-        "se_hours": se,
+        "spread_hours": spread,
     }
     from .decision.phenotyping import DirectionInput, FeatureInput
 
@@ -102,7 +103,7 @@ def assemble(
         amplitude=0.11,
         amplitude_baseline=0.14,
     )
-    ph, reasons = phenotype(DirectionInput(d["offset_hours"], se), f)
+    ph, reasons = phenotype(DirectionInput(d["offset_hours"], spread), f)
     if scenario != "auto":
         ph = scenario if scenario in PHENOTYPES else ph
 
@@ -133,7 +134,7 @@ def assemble(
         sleep_end=round(subj.mean_duration, 2),
         bed_clock=subj.bed_clock,
         phenotype=ph,
-        se_hours=se,
+        spread_hours=spread,
         offset=offset,
         tau_sigma=round(error_budget.tau_sigma(b, sigma_rand, nights), 3),
         degradation=deg.level,
@@ -318,8 +319,8 @@ def main(argv: list[str] | None = None) -> int:
     p_plan.add_argument(
         "--tendency",
         choices=("auto", "early", "typical", "late"),
-        default="auto",
-        help="固有节律倾向：auto=按估计相位自动判；early/typical/late 手动指定",
+        default="typical",
+        help="干预前固有节律倾向：early/typical/late 手动指定；auto=按估计相位自动判（仅演示用，会自指）",
     )
     p_plan.add_argument("--scenario", default="delayed", help="delayed|advanced|stable|fragmented|auto（仅演示用；真实数据路径不得覆盖分型）")
     p_plan.add_argument("--seed", type=int, default=42)
