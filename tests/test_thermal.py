@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import sys
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from adlight.config import DEFAULT_CONFIG  # noqa: E402
 from adlight.sensing import anchors, thermal  # noqa: E402
 from adlight.validation import synthetic  # noqa: E402
 
@@ -66,6 +68,43 @@ class TestThermal(unittest.TestCase):
         )
         gap = abs(((est[0].cbtmin - est[1].cbtmin) + 12) % 24 - 12)
         self.assertLessEqual(gap, 1.5)
+
+    # --- 远端饱和段降权（Issue #7 相关实现，回应评审） ---
+    def _distal_below(self, ceiling: float = 24.5):
+        """整体平移远端温度，使其最大值不超过 ``ceiling``（< 25 °C 饱和线）。"""
+        top = max(v for _, v in self.s.distal)
+        return [(t, v - (top - ceiling)) for t, v in self.s.distal]
+
+    def test_trusted_dpg_excludes_saturated_samples(self):
+        distal = self._distal_below()
+        d = thermal.dpg(distal, self.s.proximal)
+        self.assertEqual(thermal.trusted_dpg(distal, d, 25.0), [])
+
+    def test_all_distal_below_saturation_marks_unusable(self):
+        """远端全程 < 25 °C → 温度族不可用，而不是静默给一个偏的相位。"""
+        distal = self._distal_below()
+        d = thermal.dpg(distal, self.s.proximal)
+        diag = thermal.diagnose(distal, self.s.proximal, d, sleep=(0.0, 8.5), wake=8.5)
+        self.assertFalse(diag.usable)
+        self.assertTrue(any("远端全程低于 25 °C" in n for n in diag.notes))
+        est = thermal.thermal_estimate(
+            distal, self.s.proximal, sleep_start=0.0, sleep_end=8.5, wake=8.5
+        )
+        self.assertEqual(est, [])
+
+    def test_partial_saturation_drops_only_saturated_samples(self):
+        low = [(t, 23.0 if 0.0 <= t <= 4.0 else v) for t, v in self.s.distal]
+        d = thermal.dpg(low, self.s.proximal)
+        trusted = thermal.trusted_dpg(low, d, 25.0)
+        self.assertTrue(0 < len(trusted) < len(d))
+        self.assertTrue(all(thermal.interp(low, t) >= 25.0 for t, _ in trusted))
+
+    def test_saturation_note_uses_config_value(self):
+        cfg = replace(DEFAULT_CONFIG, anchor=replace(DEFAULT_CONFIG.anchor, distal_saturation=28.0))
+        diag = thermal.diagnose(
+            self.s.distal, self.s.proximal, self.d, sleep=(0.0, 8.5), wake=8.5, cfg=cfg
+        )
+        self.assertTrue(any("远端 ≥ 28 °C" in n for n in diag.notes))
 
 
 class TestFusion(unittest.TestCase):

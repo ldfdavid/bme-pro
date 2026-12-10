@@ -35,6 +35,9 @@ def median_phase_error(subjects: Iterable[SubjectResult]) -> float:
     """相对参照的相位偏差中位数（min，先按受试者取中位数再取组中位数）。"""
     per = [median(s.errors_min) for s in subjects if s.errors_min]
     return median(per) if per else float("nan")
+    # 为什么先每人中位数、再组中位数（两级聚合）：逐日估计自相关，
+    # 把天数当独立样本会虚增有效样本量（docs/30-validation「分析单位」
+    # 一节）；两级中位数让每个人都只贡献一票。
 
 
 def coverage_rate(subjects: Iterable[SubjectResult]) -> float:
@@ -46,11 +49,16 @@ def coverage_rate(subjects: Iterable[SubjectResult]) -> float:
     """
     vals = [c for s in subjects for c in s.covered]
     return sum(vals) / len(vals) if vals else float("nan")
+    # 为什么覆盖率按次汇总而不是按人：覆盖是频率量，池化所有区间
+    # 判决即得频率估计；与 median_phase_error 的两级处理不矛盾——
+    # 一个是分布中心、一个是频率。
 
 
 def wrong_prescription_rate(subjects: Iterable[SubjectResult]) -> float:
     vals = [x for s in subjects for x in s.wrong_prescriptions]
     return sum(vals) / len(vals) if vals else float("nan")
+    # 为什么按次汇总：处方是事件不是连续量，分母是「处方次数」，
+    # 每次处方是一次独立决策事件，单位与误差中位数（min）不同。
 
 
 def anchor_offset_error(subjects: Iterable[SubjectResult]) -> float:
@@ -74,6 +82,10 @@ def false_degrade_rate(subjects: Iterable[SubjectResult]) -> float:
     num = sum(1 for s in subjects for e, a in zip(s.degraded_expected, s.degraded_actual) if (not e) and a)
     den = sum(1 for s in subjects for e in s.degraded_expected if not e)
     return num / den if den else float("nan")
+    # 为什么漏降级与误降级必须分开报、不允许合成一个数：代价不对称——
+    # 漏降级是安全风险（本应冻结还在给光），误降级只是保守；
+    # 验收目标也不同（≤20% / ≤10%，docs/30-validation 表），
+    # 合并会把安全信号稀释掉。
 
 
 def stratify(subjects: Iterable[SubjectResult]) -> dict[str, dict[str, float]]:
@@ -91,6 +103,9 @@ def stratify(subjects: Iterable[SubjectResult]) -> dict[str, dict[str, float]]:
         }
         for p, gs in sorted(by.items())
     }
+    # 为什么每层必须带 n：分层后每组样本变小（ADR-0003 明确列出的代价），
+    # 不带 n 的小组指标会被误读成可靠结论——n=3 的 100% 覆盖率
+    # 与 n=30 的 100% 完全不是一回事。
 
 
 def summarize(subjects: list[SubjectResult]) -> dict[str, object]:
