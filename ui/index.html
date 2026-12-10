@@ -121,9 +121,9 @@
         <thead><tr style="text-align:left;border-bottom:2px solid #d1d5db"><th style="padding:10px">结果</th><th style="padding:10px">界面文案</th><th style="padding:10px">原因码</th></tr></thead>
         <tbody>
           <tr style="border-bottom:1px solid #e5e7eb"><td style="padding:10px">已执行 <code>executed</code></td><td style="padding:10px">已按处方给光；时点、剂量与处方一致。夜间安抚光单独记账，不计入治疗剂量。</td><td style="padding:10px"><code>AS_PRESCRIBED</code> / <code>NIGHT_SOOTHING</code></td></tr>
-          <tr style="border-bottom:1px solid #e5e7eb"><td style="padding:10px">已调整 <code>adjusted</code></td><td style="padding:10px">今日时点或剂量已下调，方向与处方一致，没有加量。</td><td style="padding:10px"><code>LATE_WAKE_SHIFT</code> / <code>GLARE_DOWNGRADE</code></td></tr>
-          <tr style="border-bottom:1px solid #e5e7eb"><td style="padding:10px">顺延 <code>deferred</code></td><td style="padding:10px">今日不给光：人不在家、设备未就绪、实时门控未通过或处方本身不给光。保持监测，明日复评。</td><td style="padding:10px"><code>AWAY_FROM_HOME</code> / <code>DEVICE_NOT_READY</code> / <code>LIVE_GATE_BLOCKED</code></td></tr>
-          <tr><td style="padding:10px">拒绝 <code>refused</code></td><td style="padding:10px">需照护者确认后再决定：跌倒、新增光敏药物，或时点平移会改变处方方向。系统不自动给光。</td><td style="padding:10px"><code>FELL_TODAY</code> / <code>PHOTOSENSITIVE_MED</code> / <code>SHIFT_CROSSES_LOBE</code></td></tr>
+          <tr style="border-bottom:1px solid #e5e7eb"><td style="padding:10px">已调整 <code>adjusted</code></td><td style="padding:10px">今日时点或剂量已下调，方向与处方一致，没有加量；预算不足时余段停发。</td><td style="padding:10px"><code>LATE_WAKE_SHIFT</code> / <code>GLARE_DOWNGRADE</code> / <code>BUDGET_TRUNCATED</code></td></tr>
+          <tr style="border-bottom:1px solid #e5e7eb"><td style="padding:10px">顺延 <code>deferred</code></td><td style="padding:10px">今日不给光：人不在家、设备未就绪、实时门控未通过或处方本身不给光。保持监测，明日复评。</td><td style="padding:10px"><code>AWAY_FROM_HOME</code> / <code>DEVICE_NOT_READY</code> / <code>PLAN_NO_LIGHT</code> / <code>LIVE_GATE_BLOCKED</code> / <code>NIGHT_GATE_BLOCKED</code></td></tr>
+          <tr><td style="padding:10px">拒绝 <code>refused</code></td><td style="padding:10px">需照护者确认后再决定：跌倒、新增光敏药物、时点平移会改变处方方向，或当日预算不足。系统不自动给光。</td><td style="padding:10px"><code>FELL_TODAY</code> / <code>PHOTOSENSITIVE_MED</code> / <code>SHIFT_CROSSES_LOBE</code> / <code>BUDGET_EXCEEDED</code></td></tr>
         </tbody>
       </table>
     </div>

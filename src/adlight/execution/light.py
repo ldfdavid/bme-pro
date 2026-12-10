@@ -232,9 +232,11 @@ class SegmentDecision:
 #: 四种 status 的原因码；每个 status 都必须带一个，否则事后无法归因。
 #: BUDGET_EXCEEDED 属于 refused：R2（预算封顶）是模块级硬规矩，回退路径
 #: （mode="planned"）也不得例外——预算不足时拒绝并转人工，而不是减量照发。
+#: BUDGET_TRUNCATED 属于 adjusted：adaptive 已发部分段后预算耗尽、余段停发；
+#: 一段都没发成则同样落 refused / BUDGET_EXCEEDED。
 STATUS_REASON_CODES = {
     "executed": ("AS_PRESCRIBED", "NIGHT_SOOTHING"),
-    "adjusted": ("LATE_WAKE_SHIFT", "GLARE_DOWNGRADE"),
+    "adjusted": ("LATE_WAKE_SHIFT", "GLARE_DOWNGRADE", "BUDGET_TRUNCATED"),
     "deferred": ("AWAY_FROM_HOME", "DEVICE_NOT_READY", "PLAN_NO_LIGHT",
                  "LIVE_GATE_BLOCKED", "NIGHT_GATE_BLOCKED"),
     "refused": ("FELL_TODAY", "PHOTOSENSITIVE_MED", "SHIFT_CROSSES_LOBE",
@@ -394,6 +396,10 @@ def to_segments(
     # 安全边界，执行层无权吃掉。代价是总给光时长随段数略减（≤ 处方，
     # 方向安全，符合 R3 只降不升）。处方最短 30 min（config durations_min），
     # (n−1)×5 ≤ 15 < 30，段长恒为正。
+    # 剂量口径：`budget.used_kedi_h` 是实际下发剂量（按扣掉冷却的段长求和），
+    # 比处方剂量少 (n−1)×5 min 的给光时长；决策层 `Plan.predicted_shift`
+    # 仍按处方剂量估算。执行层不回写预测（R1/R3：那是决策层职责），引用
+    # 相移预测时须标明「按处方剂量，非实测送达剂量」。
     seg_min = (duration - (n - 1) * 5.0) / n
     start = _clock_add(window.start_clock, shift)
 
@@ -404,10 +410,12 @@ def to_segments(
         status, reason_code = "adjusted", "GLARE_DOWNGRADE"
 
     segments: list[LightSegment] = []
+    truncated = False
     for i in range(n):
         dose_seg = illuminance * seg_min / 60.0
         if not out.can_afford(dose_seg, cap_ratio):
-            break  # 预算封顶：后面各段全停
+            truncated = True
+            break  # 预算封顶：后面各段全停，并如实标注截断原因
         dec = segment_gate(state, mode="adaptive", cfg=cfg, budget=out,
                            dose=dose_seg, illuminance_kedi=illuminance, cap_ratio=cap_ratio)
         if not dec.allow:
@@ -419,6 +427,12 @@ def to_segments(
         ))
         out.used_kedi_h += dose_seg
         out.segments_done += 1
+
+    if truncated:
+        # 截断比时点平移 / 眩光降档更该被看见：至少发了一段 → adjusted；
+        # 一段都没发 → refused（与 planned 回退路径同一原因码）。
+        status = "adjusted" if segments else "refused"
+        reason_code = "BUDGET_TRUNCATED" if segments else "BUDGET_EXCEEDED"
 
     if not segments and status == "executed":
         status, reason_code = "deferred", "LIVE_GATE_BLOCKED"

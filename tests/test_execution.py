@@ -73,6 +73,21 @@ class TestDayBudget(unittest.TestCase):
         self.assertLessEqual(tight.budget.used_kedi_h, 1.5 * 1.2 + 1e-9)
         self.assertLess(len(tight.segments), len(r.segments))
 
+    def test_budget_truncation_reports_reason(self):
+        """预算截断不再静默按 AS_PRESCRIBED 记账：发过部分段 → adjusted，
+        一段没发 → refused，与 planned 回退路径的 BUDGET_EXCEEDED 一致。"""
+        p, w = make_plan(), make_window(make_plan())
+        part = to_segments(p, good_day(), good_state(), DayBudget(1.0), w)
+        self.assertEqual(len(part.segments), 1)
+        self.assertEqual(part.status, "adjusted")
+        self.assertEqual(part.reason_code, "BUDGET_TRUNCATED")
+        none = to_segments(p, good_day(), good_state(), DayBudget(0.5), w)
+        self.assertEqual(none.segments, ())
+        self.assertEqual(none.status, "refused")
+        self.assertEqual(none.reason_code, "BUDGET_EXCEEDED")
+        for res in (part, none):
+            self.assertIn(res.reason_code, STATUS_REASON_CODES[res.status])
+
 
 class TestWindowAdaptation(unittest.TestCase):
     def test_shift_clamped_to_30_min(self):

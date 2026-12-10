@@ -11,9 +11,9 @@
   // Issue #39 P4：四种执行结果的照护者文案（与 docs/20-layers/execution/README.md 同源）
   const EXECUTION_STATUS_TEXT = {
     executed: { label: "已按处方给光", detail: "时点、剂量与处方一致；夜间安抚光单独记账，不计入治疗剂量。" },
-    adjusted: { label: "已调整后执行", detail: "只做了时点平移或剂量下调，方向与处方一致，没有加量。" },
+    adjusted: { label: "已调整后执行", detail: "只做了时点平移或剂量下调，方向与处方一致，没有加量；当日预算不足时只发了部分段（BUDGET_TRUNCATED）。" },
     deferred: { label: "今日不给光", detail: "人不在家 / 设备未就绪 / 实时门控未通过 / 处方本身不给光；保持监测，明日复评。" },
-    refused:  { label: "转人工确认", detail: "跌倒、新增光敏药物或时点平移会改变方向；系统不自动给光，需照护者判断。" },
+    refused:  { label: "转人工确认", detail: "跌倒、新增光敏药物、时点平移会改变方向，或当日预算不足到一段都没发（BUDGET_EXCEEDED）；系统不自动给光，需照护者判断。" },
   };
   window.__EXECUTION_STATUS__ = EXECUTION_STATUS_TEXT;
 

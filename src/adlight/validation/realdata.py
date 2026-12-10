@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from statistics import mean
 
 import numpy as np
+import pandas as pd
 
 from ..decision.gates import GateDecision, validity_gate
 from ..decision.phenotyping import DirectionInput, FeatureInput, phenotype
@@ -128,6 +129,13 @@ def night_stats(state_df, diagnostics: dict[str, int] | None = None) -> list[Nig
     if state_df.empty:
         return []
     df = state_df.copy().sort_values("Start time")
+    # 统一 dtype：state_value 可能是 object 字符串列，也可能是 pandas
+    # nullable Int64（含 pd.NA）。to_numeric(errors="coerce") + float64 把
+    # 非法值 / NA 一律变 NaN，后面所有 between 都不会抛 TypeError，NaN 也
+    # 自然被 between 排除（不会变成 NA 掩码）。
+    df["state_value"] = pd.to_numeric(
+        df["state_value"], errors="coerce"
+    ).astype("float64")
     asleep = df[df["state_value"].between(1, 3)]
     if asleep.empty:
         return []
@@ -163,7 +171,14 @@ def night_stats(state_df, diagnostics: dict[str, int] | None = None) -> list[Nig
             overlap = min(row_end, be) - max(row_start, bs)
             covered[i] += max(overlap.total_seconds(), 0.0) / 3600.0
         if has_state:
-            if seg["state_value"].isna().any() or (seg["Start time"] >= seg["End time"]).any():
+            # state_value 已在入口统一成 float64（非法值 / NA → NaN）。仍显式
+            # 查 isna()：~between(...).any() 对 NaN 的语义随 dtype 变，单靠它
+            # 会在 nullable 列上被 skipna 跳过。
+            sv = seg["state_value"]
+            # 为 NaN / 不在 0–3，或时间戳倒序 → 物理不可能值，整夜交有效性门判 DELETE。
+            if sv.isna().any() or (~sv.between(0, 3)).any() or (
+                seg["Start time"] >= seg["End time"]
+            ).any():
                 impossible[i] = True
 
     wake = df[df["Sleep state"] == "wakeup"]
@@ -247,6 +262,11 @@ def nap_minutes_per_day(state_df, nights: list[NightStats] | None = None) -> flo
     if state_df.empty:
         return float("nan")
     df = state_df.copy()
+    # 与 night_stats 同一入口归一：字符串列 / nullable NA 在这里也会让
+    # between(1,3) 抛 TypeError 或漏判（见 night_stats 注释）。
+    df["state_value"] = pd.to_numeric(
+        df["state_value"], errors="coerce"
+    ).astype("float64")
     asleep = df[df["state_value"].between(1, 3)].sort_values("Start time")
     if asleep.empty:
         return float("nan")

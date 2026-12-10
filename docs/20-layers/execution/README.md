@@ -62,18 +62,25 @@ L3 实时门控层  segment_gate()
 **分段与冷却的窗口纪律**：段长 =（处方时长 − (n−1)×5 min）/ n，冷却从段长里扣，
 保证「末段结束 = 起点 + 处方时长」。窗口不会被 (n−1)×5 min 的冷却延出——否则后移段
 会侵蚀决策层算好的「距就寝 ≥3 h」余量。代价是总给光时长随段数略减（≤ 处方，符合 R3）。
+剂量口径要分开看：`DayBudget.used_kedi_h` 是实际下发剂量（按扣掉冷却的段长求和），
+比处方剂量少 (n−1)×5 min；决策层 `Plan.predicted_shift` 仍按处方剂量估算。
+执行层不回写预测（R1/R3），引用相移预测时须标明「按处方剂量，非实测送达剂量」。
 
 ## 四种 status 与原因码（照护者要看到「为什么没给」）
 
 | status | 含义 | 原因码 | 界面文案 |
 |---|---|---|---|
 | `executed` | 按处方执行 | `AS_PRESCRIBED` / `NIGHT_SOOTHING` | 已按处方给光；夜间安抚光不计入治疗 |
-| `adjusted` | 平移/减档后执行 | `LATE_WAKE_SHIFT` / `GLARE_DOWNGRADE` | 今日时点或剂量已下调，方向与处方一致 |
+| `adjusted` | 平移/减档后执行，或预算截断后只发了部分段 | `LATE_WAKE_SHIFT` / `GLARE_DOWNGRADE` / `BUDGET_TRUNCATED` | 今日时点或剂量已下调，方向与处方一致；预算截断时余段停发 |
 | `deferred` | 今日不执行，顺延 | `AWAY_FROM_HOME` / `DEVICE_NOT_READY` / `PLAN_NO_LIGHT` / `LIVE_GATE_BLOCKED` / `NIGHT_GATE_BLOCKED` | 今日不给光，保持监测，明日复评 |
 | `refused` | 触发禁忌或超预算，转人工 | `FELL_TODAY` / `PHOTOSENSITIVE_MED` / `SHIFT_CROSSES_LOBE` / `BUDGET_EXCEEDED` | 需照护者确认后再决定，系统不自动给光 |
 
 四种都必须带原因码，否则事后无法归因。文案同步在 `ui/app.js` 的
 `EXECUTION_STATUS_TEXT` 与 `ui/index.html` 的「今日为什么没给光」表。
+预算截断与时点平移 / 眩光降档同时发生时，`reason_code` 只保留
+`BUDGET_TRUNCATED` / `BUDGET_EXCEEDED`：`ExecutionResult` 是单原因码契约，
+平移量与降档后的照度仍记录在 `segments` 里，界面据此显示实际给光。要同时展示
+两个原因码需改 payload 与 UI 契约，本轮未做。
 
 ## 账本放哪
 
@@ -86,6 +93,8 @@ L3 实时门控层  segment_gate()
 - `mode="planned"`：原样翻译成单段，等价 `to_command()`；新路径失败时由调用方切回。
   **R2 预算检查不豁免**——记账前先 `can_afford(dose_full)`，超预算返回
   `refused` / `BUDGET_EXCEEDED`，回退只是换一条执行路径，不豁免模块级硬规矩。
+  `mode="adaptive"` 一段都发不出时也返回同一原因码；已发过部分段则是
+  `adjusted` / `BUDGET_TRUNCATED`（见 `test_budget_truncation_reports_reason`）。
 - `mode="adaptive"`：本版新增行为。
 - 拒绝率监控（>30% 自动回退）属调用方职责，execution 不持有全局状态、不统计跨调用比例。
 
@@ -122,6 +131,8 @@ L3 实时门控层  segment_gate()
 - 夜间照明不进 `used_kedi_h`，只累加 `night_lx_min` → `test_night_light_not_in_therapy_budget`
 - 两路确认缺一 → 该段 0 lx → `test_two_channels_required`
 - 四种 `status` 都有原因码且都能触发 → `test_all_four_status_trigger_with_reason_code`
+- 预算截断如实给原因码（部分段 `BUDGET_TRUNCATED` / 全停 `BUDGET_EXCEEDED`）
+  → `test_budget_truncation_reports_reason`
 - `DayBudget` 由调用方持有，execution 内无全局状态 → `test_budget_owned_by_caller`
 - 原 `night_gate` 五个行为全部保留 → `test_five_original_behaviors`
 - 本文件同步更新

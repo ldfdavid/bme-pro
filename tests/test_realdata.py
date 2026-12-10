@@ -10,9 +10,11 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from adlight.sensing.anchors import SleepNight  # noqa: E402
 from adlight.validation import realdata  # noqa: E402
+from stratify_real import _gate_columns  # noqa: E402
 
 
 def _seg(start: str, end: str, state: str) -> dict:
@@ -157,6 +159,64 @@ class TestValidityGateWiring(unittest.TestCase):
         self.assertEqual(len(nights), 1)  # NaN 块被 DELETE
         self.assertEqual(diag.get("accept"), 1)
         self.assertEqual(diag.get("delete"), 1)
+        self.assertEqual(diag.get("reason:impossible"), 1)
+
+    def test_state_value_out_of_range_deletes_night(self):
+        # state_value 不在 0–3（这里取 7）→ 物理不可能 → DELETE。
+        # 旧代码只查 isna() 与 Start ≥ End，越界值会漏过有效性门。
+        bad = _seg("2025-01-02 00:00", "2025-01-02 01:00", "REM")
+        bad["state_value"] = 7
+        df = _state_df(
+            _seg("2025-01-01 23:00", "2025-01-02 07:00", "deep"),
+            bad,
+        )
+        diag: dict[str, int] = {}
+        nights = realdata.night_stats(df, diagnostics=diag)
+        self.assertEqual(nights, [])
+        self.assertEqual(diag.get("delete"), 1)
+        self.assertEqual(diag.get("reason:impossible"), 1)
+
+    def test_impossible_delete_reaches_gate_columns(self):
+        # 端到端：越界夜的原因码能摊平成 CSV 的 gate_* 列（本分支真实数据
+        # 全为 0，删除路径此前只有 night_stats 单测覆盖，没有入表验证）。
+        bad = _seg("2025-01-02 00:00", "2025-01-02 01:00", "REM")
+        bad["state_value"] = -1
+        df = _state_df(
+            _seg("2025-01-01 23:00", "2025-01-02 07:00", "deep"),
+            bad,
+        )
+        diag: dict[str, int] = {}
+        realdata.night_stats(df, diagnostics=diag)
+        cols = _gate_columns(diag)
+        self.assertEqual(cols["gate_delete"], 1)
+        self.assertEqual(cols["gate_impossible"], 1)
+        self.assertEqual(cols["gate_accept"], 0)
+
+    def test_string_state_value_deletes_night(self):
+        # object dtype 的字符串列：旧 ~between(0,3) 会抛 TypeError；统一
+        # to_numeric(errors="coerce") 后变 NaN，判 physical impossible。
+        bad = _seg("2025-01-02 00:00", "2025-01-02 01:00", "REM")
+        bad["state_value"] = "unknown"
+        df = _state_df(
+            _seg("2025-01-01 23:00", "2025-01-02 07:00", "deep"),
+            bad,
+        )
+        diag: dict[str, int] = {}
+        nights = realdata.night_stats(df, diagnostics=diag)
+        self.assertEqual(nights, [])
+        self.assertEqual(diag.get("reason:impossible"), 1)
+
+    def test_nullable_na_state_value_deletes_night(self):
+        # pandas nullable Int64 的 pd.NA：~between(...).any() 按 skipna 跳过，
+        # 必须靠 to_numeric + isna() 显式判，否则漏掉这一夜。
+        df = _state_df(
+            _seg("2025-01-01 23:00", "2025-01-02 07:00", "deep"),
+            _seg("2025-01-02 00:00", "2025-01-02 01:00", "REM"),
+        )
+        df["state_value"] = pd.array([3, pd.NA], dtype="Int64")
+        diag: dict[str, int] = {}
+        nights = realdata.night_stats(df, diagnostics=diag)
+        self.assertEqual(nights, [])
         self.assertEqual(diag.get("reason:impossible"), 1)
 
 
