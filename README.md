@@ -38,8 +38,8 @@
 uv sync                                               # 首次：按 .python-version + uv.lock 建环境
 uv run python -m adlight.cli plan --demo               # 生成次日方案（合成数据）
 uv run python -m adlight.cli plan --demo --no-thermal  # 对照：只用行为锚
-uv run python scripts/export_ui.py                     # 刷新 UI（或直接双击 ui/index.html）
-uv run python -m unittest discover -s tests -t tests   # 71 项测试
+uv run python scripts/export_ui.py --tendency early --scenario delayed  # 刷新 UI 演示样例
+uv run python -m unittest discover -s tests -t tests   # 134 项测试
 ```
 
 Mac / Windows 统一用 uv，详见 [`docs/dev-env.md`](docs/dev-env.md)。
@@ -52,9 +52,12 @@ CBTmin    03:30  σ = 0.82 h  (fused)
   温度锚  03:40  DPG 峰 4.17 h + Δ1 1.50 h
   温度锚  03:30  DPG 晨降 6.50 h - Δ2 1.00 h
 今日给光  07:00 – 07:30（中点 07:15）
-  剂量    1.15 kEDI·h，30 min，2.3 kEDI
+  剂量    0.38 kEDI·h，30 min，约 0.8 kEDI
   预测    Δφ̂ = -0.25 h（目标 -0.25 h）
 ```
+
+示例由 `uv run python -m adlight.cli plan --demo --tendency early` 生成；
+`--tendency` 是干预前固有倾向，须由病史给出，不能用当次估计反推。
 
 注意行为锚与温度锚差约 1 h——这不是程序错误，而是两族的偏倚不同。
 两族差超过 1.5 h 时系统会判不一致并降权（`sensing.anchors.fuse`）。

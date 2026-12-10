@@ -1,0 +1,15 @@
+<Slide style={{ width: 1280, height: 720, padding: 0, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'PingFang SC, Microsoft YaHei, sans-serif' }}>
+  <Box style={{ width: '100%', height: 12, background: '#1E4FA8' }} />
+  <Box style={{ width: '100%', height: 620, background: '#F7F9FC', padding: '0px 80px', flexDirection: 'column', justifyContent: 'center' }}>
+    <Text style={{ fontSize: 18, color: '#3D7BD9', letterSpacing: 2, marginBottom: 28 }}>BME1101 课程项目 · 结题答辩</Text>
+    <Text style={{ fontSize: 52, fontWeight: 'bold', color: '#0E3F8C', lineHeight: 1.25 }}>居家穿戴数据驱动的<br />AD 睡眠节律光照决策支持</Text>
+    <Text style={{ fontSize: 19, color: '#4A5568', lineHeight: 1.5, marginTop: 22 }}>A Wearable-Data-Driven Decision Specification for Light Timing<br />in Alzheimer's Circadian Rhythm Support</Text>
+    <Box style={{ width: 900, height: 1, background: '#D6DCE5', marginTop: 30, marginBottom: 26 }} />
+    <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1E4FA8' }}>我们交付的是一套决策规格，不是疗效结论。</Text>
+    <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 18, lineHeight: 1.5 }}>RESILIENT 居家睡眠垫与可穿戴数据 · 本地离线交付 · 不评价临床疗效</Text>
+  </Box>
+  <Box style={{ width: '100%', height: 88, background: '#0E3F8C', padding: '0px 80px', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 17, color: '#FFFFFF' }}>BME1101 课程小组 · 模块二 数据与算法　|　汇报：课程小组 A / B / C / D</Text>
+    <Text style={{ fontSize: 17, color: '#FFFFFF' }}>2026-12-10</Text>
+  </Box>
+</Slide>

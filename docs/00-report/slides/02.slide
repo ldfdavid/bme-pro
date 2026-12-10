@@ -1,0 +1,55 @@
+<Slide style={{ width: 1280, height: 720, padding: 0, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'PingFang SC, Microsoft YaHei, sans-serif' }}>
+  <Box style={{ width: '100%', height: 88, background: '#1E4FA8', padding: '0px 40px', flexDirection: 'column', justifyContent: 'center' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>BME1101 · 结题答辩</Text>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>CONTENTS</Text>
+    </Box>
+    <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#FFFFFF', marginTop: 6 }}>目录</Text>
+  </Box>
+  <Box style={{ width: '100%', height: 564, padding: '12px 40px', flexDirection: 'column' }}>
+    <Box style={{ width: '100%', height: 52, background: '#E8EFF8', borderRadius: 6, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+      <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1E4FA8' }}>全篇只回答一个问题：数据不够准时，系统该把哪个量当控制量。</Text>
+    </Box>
+    <Box style={{ width: '100%', flexDirection: 'column', gap: 8 }}>
+      <Box style={{ width: '100%', height: 88, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+        <Box style={{ width: 48, height: 48, background: '#E8EFF8', borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E4FA8' }}>01</Text></Box>
+        <Box style={{ flexDirection: 'column', flex: 1 }}>
+          <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1A2230' }}>问题与边界</Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 4 }}>光是给生物钟对表用的；两项系统评价结论相反，控制量只能是时点。</Text>
+        </Box>
+      </Box>
+      <Box style={{ width: '100%', height: 88, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+        <Box style={{ width: 48, height: 48, background: '#E8EFF8', borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E4FA8' }}>02</Text></Box>
+        <Box style={{ flexDirection: 'column', flex: 1 }}>
+          <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1A2230' }}>系统与算法</Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 4 }}>四层单向依赖，PRC 双叶反解给光点，处方链只用一套状态机。</Text>
+        </Box>
+      </Box>
+      <Box style={{ width: '100%', height: 88, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+        <Box style={{ width: 48, height: 48, background: '#E8EFF8', borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E4FA8' }}>03</Text></Box>
+        <Box style={{ flexDirection: 'column', flex: 1 }}>
+          <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1A2230' }}>验证与误差</Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 4 }}>合成数据只说明路径通；随机误差随夜数收敛，系统偏倚不收敛。</Text>
+        </Box>
+      </Box>
+      <Box style={{ width: '100%', height: 88, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+        <Box style={{ width: 48, height: 48, background: '#E8EFF8', borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E4FA8' }}>04</Text></Box>
+        <Box style={{ flexDirection: 'column', flex: 1 }}>
+          <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1A2230' }}>执行与照护者界面</Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 4 }}>只在处方窗口内打折扣；没给光一定有原因；断网也能打开。</Text>
+        </Box>
+      </Box>
+      <Box style={{ width: '100%', height: 88, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+        <Box style={{ width: 48, height: 48, background: '#E8EFF8', borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E4FA8' }}>05</Text></Box>
+        <Box style={{ flexDirection: 'column', flex: 1 }}>
+          <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1A2230' }}>结论与已知缺口</Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 4 }}>五个缺口不粉饰；下一阶段前置条件是 DLMO 子集与真实皮温。</Text>
+        </Box>
+      </Box>
+    </Box>
+  </Box>
+  <Box style={{ width: '100%', height: 68, padding: '0px 40px', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 14, color: '#4A5568' }}>BME1101 课程小组 · 模块二 数据与算法</Text>
+    <Text style={{ fontSize: 15, color: '#1E4FA8' }}>02 / 10</Text>
+  </Box>
+</Slide>

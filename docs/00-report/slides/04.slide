@@ -1,0 +1,68 @@
+<Slide style={{ width: 1280, height: 720, padding: 0, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'PingFang SC, Microsoft YaHei, sans-serif' }}>
+  <Box style={{ width: '100%', height: 88, background: '#1E4FA8', padding: '0px 40px', flexDirection: 'column', justifyContent: 'center' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>02 系统与算法</Text>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>四层单向依赖</Text>
+    </Box>
+    <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#FFFFFF', marginTop: 6 }}>闭环目前只在决策层内部</Text>
+  </Box>
+  <Box style={{ width: '100%', height: 564, padding: '16px 40px', flexDirection: 'column' }}>
+    <Box style={{ width: '100%', height: 448, flexDirection: 'row', gap: 16 }}>
+      <Box style={{ width: 700, height: 448, flexDirection: 'column', gap: 12 }}>
+        <Box style={{ width: '100%', height: 100, background: '#F0F5FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: '0px 18px', flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <Box style={{ width: 52, height: 52, background: '#1E4FA8', borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 22, fontWeight: 'bold', color: '#FFFFFF' }}>S</Text></Box>
+          <Box style={{ flexDirection: 'column', flex: 1 }}>
+            <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#0E3F8C' }}>sensing 感知层</Text>
+            <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 4 }}>原始 CSV 时间戳为 UTC 且多为倒序，读取器一处排序并转时区；真实数据不入库。</Text>
+          </Box>
+        </Box>
+        <Box style={{ width: '100%', height: 100, background: '#E8EFF8', border: '1px solid #C7D8F0', borderRadius: 8, padding: '0px 18px', flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <Box style={{ width: 52, height: 52, background: '#0E3F8C', borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 22, fontWeight: 'bold', color: '#FFFFFF' }}>D</Text></Box>
+          <Box style={{ flexDirection: 'column', flex: 1 }}>
+            <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#0E3F8C' }}>decision 决策层（闭环仅在此层内部）</Text>
+            <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 4 }}>两道门、三维失调分型、PRC 反解、处方生成；处方链只用 state_machine.py。</Text>
+          </Box>
+        </Box>
+        <Box style={{ width: '100%', height: 100, background: '#F0F5FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: '0px 18px', flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <Box style={{ width: 52, height: 52, background: '#1E4FA8', borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 22, fontWeight: 'bold', color: '#FFFFFF' }}>E</Text></Box>
+          <Box style={{ flexDirection: 'column', flex: 1 }}>
+            <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#0E3F8C' }}>execution 执行层</Text>
+            <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 4 }}>只在处方窗口内打折扣：方向唯一、预算封顶、只降不升；不产生新方向。</Text>
+          </Box>
+        </Box>
+        <Box style={{ width: '100%', height: 100, background: '#F0F5FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: '0px 18px', flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <Box style={{ width: 52, height: 52, background: '#1E4FA8', borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 22, fontWeight: 'bold', color: '#FFFFFF' }}>F</Text></Box>
+          <Box style={{ flexDirection: 'column', flex: 1 }}>
+            <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#0E3F8C' }}>feedback 反馈层</Text>
+            <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 4 }}>事件账本与次日复评输入；决策层不反向导入，避免两层互相改写。</Text>
+          </Box>
+        </Box>
+      </Box>
+      <Box style={{ width: 484, height: 448, flexDirection: 'column', gap: 12 }}>
+        <Box style={{ width: '100%', height: 100, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 16, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1E4FA8' }}>被控对象</Text>
+          <Text style={{ fontSize: 18, color: '#1A2230', marginTop: 8 }}>昼夜节律相位，居家代理为 CBTmin</Text>
+        </Box>
+        <Box style={{ width: '100%', height: 100, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 16, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1E4FA8' }}>控制量</Text>
+          <Text style={{ fontSize: 18, color: '#1A2230', marginTop: 8 }}>给光时点 / 照度 / 光谱 / 时长，时点优先</Text>
+        </Box>
+        <Box style={{ width: '100%', height: 100, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 16, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1E4FA8' }}>反馈量</Text>
+          <Text style={{ fontSize: 18, color: '#1A2230', marginTop: 8 }}>睡眠垫与手表可测的相位代理，非 DLMO 金标准</Text>
+        </Box>
+        <Box style={{ width: '100%', height: 112, background: '#F0F5FC', border: '1px solid #C7D8F0', borderRadius: 8, padding: 16, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#0E3F8C' }}>边界</Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 6, lineHeight: 1.45 }}>光 → 相移的实测闭环未接入，属下一阶段；报告不得声称已形成治疗闭环。</Text>
+        </Box>
+      </Box>
+    </Box>
+    <Box style={{ width: '100%', height: 60, background: '#E8EFF8', borderRadius: 6, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1E4FA8' }}>闭环目前只在决策层内部；光到相移的实测闭环属下一阶段。</Text>
+    </Box>
+  </Box>
+  <Box style={{ width: '100%', height: 68, padding: '0px 40px', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 14, color: '#4A5568' }}>来源：talk-a.md；docs/20-layers/decision/README.md A7</Text>
+    <Text style={{ fontSize: 15, color: '#1E4FA8' }}>04 / 10</Text>
+  </Box>
+</Slide>

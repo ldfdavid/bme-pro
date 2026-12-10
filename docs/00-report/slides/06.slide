@@ -1,0 +1,48 @@
+<Slide style={{ width: 1280, height: 720, padding: 0, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'PingFang SC, Microsoft YaHei, sans-serif' }}>
+  <Box style={{ width: '100%', height: 88, background: '#1E4FA8', padding: '0px 40px', flexDirection: 'column', justifyContent: 'center' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>02 系统与算法</Text>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>三维失调分型</Text>
+    </Box>
+    <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#FFFFFF', marginTop: 6 }}>分型由真实数据算，不写死</Text>
+  </Box>
+  <Box style={{ width: '100%', height: 564, padding: '16px 40px', flexDirection: 'column' }}>
+    <Box style={{ width: '100%', height: 448, flexDirection: 'column', gap: 16 }}>
+      <Box style={{ width: '100%', height: 216, flexDirection: 'row', gap: 16 }}>
+        <Box style={{ width: 592, height: 216, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 16, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#0E3F8C' }}>① 方向：用逐夜离散度 SD</Text>
+          <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>方向判据是 offset / 逐夜相位估计的离散度 SD，不是标准误 σ/√n。后者随夜数塌缩，实测 158 夜时 ratio 会到 4.9，任何偏移都会被判成延迟或提前。</Text>
+          <Box style={{ flex: 1 }} />
+          <Box style={{ width: '100%', background: '#F0F5FC', borderRadius: 6, padding: 10 }}><Text style={{ fontSize: 17, color: '#0E3F8C' }}>字段：spread_hours，不是 se_hours</Text></Box>
+        </Box>
+        <Box style={{ width: 592, height: 216, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 16, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#0E3F8C' }}>② 碎片化：严格大于本人 p90</Text>
+          <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>睡眠效率、WASO、觉醒次数超过本人 90 分位才判碎片化。阈值用严格大于：单个基线值时 p90 会退化成本人基线，写成大于等于会把「等于本人基线」误判。</Text>
+          <Box style={{ flex: 1 }} />
+          <Box style={{ width: '100%', background: '#F0F5FC', borderRadius: 6, padding: 10 }}><Text style={{ fontSize: 17, color: '#0E3F8C' }}>tests/test_phenotyping.py 有边界测试</Text></Box>
+        </Box>
+      </Box>
+      <Box style={{ width: '100%', height: 216, flexDirection: 'row', gap: 16 }}>
+        <Box style={{ width: 592, height: 216, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 16, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#0E3F8C' }}>③ 低振幅：不可用就写「未参与」</Text>
+          <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>日尺度相对振幅 RA = (M10−L5)/(M10+L5)，低于基线 12% 才判低振幅。振幅不可用时传 None，依据写「振幅不可用，未参与」，不再两边置 1.0 后写「三维均在阈内」。</Text>
+          <Box style={{ flex: 1 }} />
+          <Box style={{ width: '100%', background: '#F0F5FC', borderRadius: 6, padding: 10 }}><Text style={{ fontSize: 17, color: '#0E3F8C' }}>amp_available 显式建模</Text></Box>
+        </Box>
+        <Box style={{ width: 592, height: 216, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 16, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#0E3F8C' }}>④ 倾向：病史给出，不由当次估计反推</Text>
+          <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>目标基线来自干预前固有倾向 early / typical / late，默认 typical。若用当次 CBTmin 自动判，基线会跟着患者跑，实测会系统性少纠正 0.75 h。</Text>
+          <Box style={{ flex: 1 }} />
+          <Box style={{ width: '100%', background: '#F0F5FC', borderRadius: 6, padding: 10 }}><Text style={{ fontSize: 17, color: '#0E3F8C' }}>--tendency 默认 typical，真实路径无 --scenario</Text></Box>
+        </Box>
+      </Box>
+    </Box>
+    <Box style={{ width: '100%', height: 60, background: '#E8EFF8', borderRadius: 6, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1E4FA8' }}>分型优先级：安全 ＞ 碎片化 ＞ 方向 ＞ 幅度；四项全部由真实数据得出。</Text>
+    </Box>
+  </Box>
+  <Box style={{ width: '100%', height: 68, padding: '0px 40px', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 14, color: '#4A5568' }}>来源：final-draft-2026-12-10-v1.md §3.4；tests/test_phenotyping.py</Text>
+    <Text style={{ fontSize: 15, color: '#1E4FA8' }}>06 / 10</Text>
+  </Box>
+</Slide>

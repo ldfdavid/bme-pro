@@ -1,0 +1,44 @@
+<Slide style={{ width: 1280, height: 720, padding: 0, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'PingFang SC, Microsoft YaHei, sans-serif' }}>
+  <Box style={{ width: '100%', height: 88, background: '#1E4FA8', padding: '0px 40px', flexDirection: 'column', justifyContent: 'center' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>02 系统与算法</Text>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>PRC 与给光点反解</Text>
+    </Box>
+    <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#FFFFFF', marginTop: 6 }}>先砍时点，再算剂量</Text>
+  </Box>
+  <Box style={{ width: '100%', height: 564, padding: '16px 40px', flexDirection: 'column' }}>
+    <Box style={{ width: '100%', height: 448, flexDirection: 'row', gap: 16 }}>
+      <Box style={{ width: 620, height: 448, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 16, flexDirection: 'column' }}>
+        <Image src="assets/fig2_phase_tracking.png" style={{ width: 588, height: 280, objectFit: 'contain' }} />
+        <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 6 }}>图：相位跟踪曲线（scripts/run_simulation.py，合成仿真，非真实人群证据）</Text>
+        <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.5, marginTop: 12 }}>PRC 以 CBTmin 为原点分前移叶与后移叶，中间是禁光区与无治疗窗。同一盏灯、同一剂量，时点相差约 12 h，相移符号反转。</Text>
+      </Box>
+      <Box style={{ width: 564, height: 448, flexDirection: 'column', gap: 12 }}>
+        <Box style={{ width: '100%', height: 108, background: '#F0F5FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 12, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#0E3F8C' }}>① 枚举候选时点</Text>
+          <Text style={{ fontSize: 17, color: '#1A2230', marginTop: 6, lineHeight: 1.4 }}>15 min 步长遍历，先排除禁光区 1.7 h、无治疗窗 6.7–12.7 h、睡前 3 h。</Text>
+        </Box>
+        <Box style={{ width: '100%', height: 108, background: '#F0F5FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 12, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#0E3F8C' }}>② 剂量会饱和</Text>
+          <Text style={{ fontSize: 17, color: '#1A2230', marginTop: 6, lineHeight: 1.4 }}>d50 = 1.0 kEDI·h 时 K(d50) = 0.5；超 1.5 kEDI·h 由 planner 截断，不剔除候选。</Text>
+        </Box>
+        <Box style={{ width: '100%', height: 108, background: '#F0F5FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 12, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#0E3F8C' }}>③ 两套状态机只用一套</Text>
+          <Text style={{ fontSize: 17, color: '#1A2230', marginTop: 6, lineHeight: 1.4 }}>prc.py 的 S0–S9 是合成仿真占位；处方链只用 state_machine.py 的 S0–S7。</Text>
+        </Box>
+        <Box style={{ width: '100%', height: 88, background: '#E8EFF8', borderRadius: 8, padding: '0px 18px', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box style={{ flexDirection: 'column' }}><Text style={{ fontSize: 15, color: '#4A5568' }}>演示处方</Text><Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1E4FA8' }}>0.38 kEDI·h</Text></Box>
+          <Box style={{ flexDirection: 'column' }}><Text style={{ fontSize: 15, color: '#4A5568' }}>时长</Text><Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1E4FA8' }}>30 min</Text></Box>
+          <Box style={{ flexDirection: 'column' }}><Text style={{ fontSize: 15, color: '#4A5568' }}>预测相移</Text><Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1E4FA8' }}>−0.25 h</Text></Box>
+        </Box>
+      </Box>
+    </Box>
+    <Box style={{ width: '100%', height: 60, background: '#E8EFF8', borderRadius: 6, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1E4FA8' }}>同一盏灯、同一剂量，时点差约 12 h 符号就反转；不够就调亮是无效的。</Text>
+    </Box>
+  </Box>
+  <Box style={{ width: '100%', height: 68, padding: '0px 40px', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 14, color: '#4A5568' }}>来源：final-draft-2026-12-10-v1.md §3.5；docs/param-provenance.md；figures/fig2</Text>
+    <Text style={{ fontSize: 15, color: '#1E4FA8' }}>05 / 10</Text>
+  </Box>
+</Slide>

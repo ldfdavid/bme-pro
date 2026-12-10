@@ -1,0 +1,50 @@
+<Slide style={{ width: 1280, height: 720, padding: 0, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'PingFang SC, Microsoft YaHei, sans-serif' }}>
+  <Box style={{ width: '100%', height: 88, background: '#1E4FA8', padding: '0px 40px', flexDirection: 'column', justifyContent: 'center' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>01 问题与边界</Text>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>文献与证据强度</Text>
+    </Box>
+    <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#FFFFFF', marginTop: 6 }}>证据为什么不一致</Text>
+  </Box>
+  <Box style={{ width: '100%', height: 564, padding: '16px 40px', flexDirection: 'column' }}>
+    <Box style={{ width: '100%', height: 448, flexDirection: 'row', gap: 16 }}>
+      <Box style={{ width: 389, height: 448, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20, flexDirection: 'column' }}>
+        <Box style={{ width: '100%', height: 44, background: '#E8EFF8', borderRadius: 6, padding: '0px 14px', flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#0E3F8C' }}>01 光的作用通路</Text>
+        </Box>
+        <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.55 }}>光经含黑视素的视网膜神经节细胞（ipRGC）投射到视交叉上核 SCN，移动的是昼夜节律相位，和「照亮房间」不是一件事，也不是提神。AD 患者常见睡眠—觉醒节律紊乱，光疗因此被反复评价为非药物干预。本项目只讨论工程上怎么给光，不评价疗效。</Text>
+        <Box style={{ flex: 1 }} />
+        <Box style={{ width: '100%', background: '#F0F5FC', borderRadius: 6, padding: 12 }}>
+          <Text style={{ fontSize: 17, color: '#0E3F8C' }}>锚点：ipRGC / melanopsin → SCN → 相位</Text>
+        </Box>
+      </Box>
+      <Box style={{ width: 389, height: 448, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20, flexDirection: 'column' }}>
+        <Box style={{ width: '100%', height: 44, background: '#E8EFF8', borderRadius: 6, padding: '0px 14px', flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#0E3F8C' }}>02 两项评价相反</Text>
+        </Box>
+        <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.55 }}>van Maanen 2016 的昼夜节律睡眠障碍亚组报效应量 0.41（15 项研究、374 人），只取 12 项 RCT 时降到 0.27（p = 0.02）；Forbes 2014 的 Cochrane 只纳入 RCT，写「现有证据不足以支持」。效应量随设计变严而收缩，个别子结局剔除一项研究后就不显著，不能读成「全部无效」或「确有效」。</Text>
+        <Box style={{ flex: 1 }} />
+        <Box style={{ width: '100%', background: '#F0F5FC', borderRadius: 6, padding: 12 }}>
+          <Text style={{ fontSize: 17, color: '#0E3F8C' }}>锚点：0.41 → 0.27（p = 0.02）</Text>
+        </Box>
+      </Box>
+      <Box style={{ width: 389, height: 448, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20, flexDirection: 'column' }}>
+        <Box style={{ width: '100%', height: 44, background: '#E8EFF8', borderRadius: 6, padding: '0px 14px', flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#0E3F8C' }}>03 「剂量」是误称</Text>
+        </Box>
+        <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.55 }}>Cochrane 纳入试验的照度从 400 lx 晨昏模拟到 12,000 lx 蓝绿光帽，每日 1–2 h、10 天至两个月，给光时点覆盖早晨、下午、傍晚与全天。melanopic EDI 与 lx 是不同量纲，褪黑素抑制的剂量反应还会饱和。十几种不同干预被塞进同一个「剂量」列，结论自然稳不住。</Text>
+        <Box style={{ flex: 1 }} />
+        <Box style={{ width: '100%', background: '#F0F5FC', borderRadius: 6, padding: 12 }}>
+          <Text style={{ fontSize: 17, color: '#0E3F8C' }}>锚点：400–12,000 lx，量纲不同</Text>
+        </Box>
+      </Box>
+    </Box>
+    <Box style={{ width: '100%', height: 60, background: '#E8EFF8', borderRadius: 6, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1E4FA8' }}>证据不一致时，系统只能把给光时点当控制量，不能把照度当旋钮。</Text>
+    </Box>
+  </Box>
+  <Box style={{ width: '100%', height: 68, padding: '0px 40px', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 14, color: '#4A5568' }}>来源：final-10pages-2026-12-10-v1.md §1–§2；talk-d.md</Text>
+    <Text style={{ fontSize: 15, color: '#1E4FA8' }}>03 / 10</Text>
+  </Box>
+</Slide>

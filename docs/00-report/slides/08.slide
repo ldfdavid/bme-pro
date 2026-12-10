@@ -1,0 +1,50 @@
+<Slide style={{ width: 1280, height: 720, padding: 0, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'PingFang SC, Microsoft YaHei, sans-serif' }}>
+  <Box style={{ width: '100%', height: 88, background: '#1E4FA8', padding: '0px 40px', flexDirection: 'column', justifyContent: 'center' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>03 验证与误差</Text>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>真实数据三卡</Text>
+    </Box>
+    <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#FFFFFF', marginTop: 6 }}>三例 RESILIENT 受试者的实际出口</Text>
+  </Box>
+  <Box style={{ width: '100%', height: 564, padding: '16px 40px', flexDirection: 'column' }}>
+    <Box style={{ width: '100%', height: 48, background: '#1E4FA8', borderRadius: 6, flexDirection: 'row', alignItems: 'center' }}>
+      <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#FFFFFF', width: 220, paddingLeft: 16 }}>参与者</Text>
+      <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#FFFFFF', width: 180 }}>分型</Text>
+      <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#FFFFFF', width: 260 }}>出口</Text>
+      <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#FFFFFF', width: 240 }}>实际目标</Text>
+      <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#FFFFFF', width: 300 }}>剂量</Text>
+    </Box>
+    <Box style={{ width: '100%', height: 72, background: '#FFFFFF', border: '1px solid #D6DCE5', flexDirection: 'row', alignItems: 'center' }}>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 220, paddingLeft: 16 }}>02d20bbd</Text>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 180 }}>mixed</Text>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 260 }}>安全冻结（σ_tau = 3.01 h）</Text>
+      <Text style={{ fontSize: 18, color: '#4A5568', width: 240 }}>—</Text>
+      <Text style={{ fontSize: 18, color: '#4A5568', width: 300 }}>—</Text>
+    </Box>
+    <Box style={{ width: '100%', height: 72, background: '#F7F9FC', border: '1px solid #D6DCE5', flexDirection: 'row', alignItems: 'center' }}>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 220, paddingLeft: 16 }}>031b4af5</Text>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 180 }}>delayed</Text>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 260 }}>给光</Text>
+      <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8', width: 240 }}>−0.25 h</Text>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 300 }}>0.383 kEDI·h</Text>
+    </Box>
+    <Box style={{ width: '100%', height: 72, background: '#FFFFFF', border: '1px solid #D6DCE5', flexDirection: 'row', alignItems: 'center' }}>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 220, paddingLeft: 16 }}>0b918943</Text>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 180 }}>stable</Text>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 260 }}>给光</Text>
+      <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8', width: 240 }}>−0.25 h</Text>
+      <Text style={{ fontSize: 18, color: '#1A2230', width: 300 }}>0.382 kEDI·h</Text>
+    </Box>
+    <Box style={{ width: '100%', height: 120, background: '#F0F5FC', borderRadius: 8, padding: 16, flexDirection: 'column', marginTop: 16 }}>
+      <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#0E3F8C' }}>口径与不能外推的地方</Text>
+      <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>三例都没触发 ambiguity_margin 的主动弃权分支，A2 按「降级 / 安全冻结」验收。队列为英国多病共存老人、无 AD 临床诊断，不能外推到居家 AD 患者；0b918943 因倾向改为病史给出，由「稳定不给光」变为「微调给光」。</Text>
+    </Box>
+    <Box style={{ width: '100%', height: 60, background: '#E8EFF8', borderRadius: 6, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1E4FA8' }}>三例真实卡片全部由脚本重跑生成，没有手工填数。</Text>
+    </Box>
+  </Box>
+  <Box style={{ width: '100%', height: 68, padding: '0px 40px', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 14, color: '#4A5568' }}>来源：outputs/real_cards/；outputs/README.md；final-draft-2026-12-10-v1.md §5.3</Text>
+    <Text style={{ fontSize: 15, color: '#1E4FA8' }}>08 / 10</Text>
+  </Box>
+</Slide>

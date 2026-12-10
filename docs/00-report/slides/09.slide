@@ -1,0 +1,66 @@
+<Slide style={{ width: 1280, height: 720, padding: 0, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'PingFang SC, Microsoft YaHei, sans-serif' }}>
+  <Box style={{ width: '100%', height: 88, background: '#1E4FA8', padding: '0px 40px', flexDirection: 'column', justifyContent: 'center' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>04 执行与照护者界面</Text>
+      <Text style={{ fontSize: 15, color: '#FFFFFF', opacity: 0.85 }}>处方窗口内打折扣</Text>
+    </Box>
+    <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#FFFFFF', marginTop: 6 }}>没给光一定有原因</Text>
+  </Box>
+  <Box style={{ width: '100%', height: 564, padding: '16px 40px', flexDirection: 'column' }}>
+    <Box style={{ width: '100%', height: 448, flexDirection: 'row', gap: 16 }}>
+      <Box style={{ width: 592, height: 448, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 16, flexDirection: 'column', gap: 12 }}>
+        <Box style={{ width: '100%', height: 140, background: '#F0F5FC', borderRadius: 6, padding: 12, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#0E3F8C' }}>执行层三条硬规矩</Text>
+          <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 6 }}>方向唯一：平移不跨叶；预算封顶：单日不超过处方 × 1.2，夜间安抚光单独记账；只降不升：不加量、不产生新方向。账本由调用方持有，执行层保持无状态。</Text>
+        </Box>
+        <Box style={{ width: '100%', height: 250, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 6, padding: 12, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#0E3F8C' }}>四种结果都带原因码</Text>
+          <Box style={{ width: '100%', height: 48, flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+            <Box style={{ width: 150, height: 34, background: '#E8EFF8', borderRadius: 4, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8' }}>已按处方给光</Text></Box>
+            <Text style={{ fontSize: 17, color: '#1A2230', marginLeft: 14, flex: 1 }}>时点、剂量与处方一致</Text>
+          </Box>
+          <Box style={{ width: '100%', height: 48, flexDirection: 'row', alignItems: 'center' }}>
+            <Box style={{ width: 150, height: 34, background: '#E8EFF8', borderRadius: 4, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8' }}>已调整后执行</Text></Box>
+            <Text style={{ fontSize: 17, color: '#1A2230', marginLeft: 14, flex: 1 }}>只平移时点或下调剂量</Text>
+          </Box>
+          <Box style={{ width: '100%', height: 48, flexDirection: 'row', alignItems: 'center' }}>
+            <Box style={{ width: 150, height: 34, background: '#E8EFF8', borderRadius: 4, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8' }}>今日不给光</Text></Box>
+            <Text style={{ fontSize: 17, color: '#1A2230', marginLeft: 14, flex: 1 }}>人不在家 / 设备未就绪 / 门控未过</Text>
+          </Box>
+          <Box style={{ width: '100%', height: 48, flexDirection: 'row', alignItems: 'center' }}>
+            <Box style={{ width: 150, height: 34, background: '#E8EFF8', borderRadius: 4, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8' }}>转人工确认</Text></Box>
+            <Text style={{ fontSize: 17, color: '#1A2230', marginLeft: 14, flex: 1 }}>跌倒、新增光敏药或平移会改方向</Text>
+          </Box>
+        </Box>
+      </Box>
+      <Box style={{ width: 592, height: 448, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 16, flexDirection: 'column', gap: 8 }}>
+        <Box style={{ width: '100%', height: 80, background: '#F0F5FC', borderRadius: 6, padding: 10, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#0E3F8C' }}>早上只看一张卡片</Text>
+          <Text style={{ fontSize: 16, color: '#1A2230', marginTop: 4 }}>给不给光、几点给、给多久；不给光也写清原因。</Text>
+        </Box>
+        <Box style={{ width: '100%', height: 80, background: '#F0F5FC', borderRadius: 6, padding: 10, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#0E3F8C' }}>只填三样，系统负责拦错</Text>
+          <Text style={{ fontSize: 16, color: '#1A2230', marginTop: 4 }}>用药变化、今天状态、是否手动改时间；勾了新增镇静药立刻显示不给光。</Text>
+        </Box>
+        <Box style={{ width: '100%', height: 80, background: '#F0F5FC', borderRadius: 6, padding: 10, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#0E3F8C' }}>看不懂可以展开「为什么」</Text>
+          <Text style={{ fontSize: 16, color: '#1A2230', marginTop: 4 }}>睡眠效率比自己平时低、夜里醒得比平时多，逐条大白话。</Text>
+        </Box>
+        <Box style={{ width: '100%', height: 80, background: '#F0F5FC', borderRadius: 6, padding: 10, flexDirection: 'column' }}>
+          <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#0E3F8C' }}>断网也能用，数据不外传</Text>
+          <Text style={{ fontSize: 16, color: '#1A2230', marginTop: 4 }}>双击打开，不需要账号；今天的数据与导出记录都只在本机。</Text>
+        </Box>
+        <Box style={{ width: '100%', height: 60, background: '#E8EFF8', borderRadius: 6, padding: '0px 14px', flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={{ fontSize: 17, color: '#0E3F8C' }}>推荐 P1：一块手表 + 一枚温度记录器，5 人约 9905 元</Text>
+        </Box>
+      </Box>
+    </Box>
+    <Box style={{ width: '100%', height: 60, background: '#E8EFF8', borderRadius: 6, padding: '0px 20px', flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1E4FA8' }}>执行层只在处方窗口内打折扣，不会变成第二个决策器。</Text>
+    </Box>
+  </Box>
+  <Box style={{ width: '100%', height: 68, padding: '0px 40px', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 14, color: '#4A5568' }}>来源：docs/20-layers/execution/README.md；talk-a.md；talk-c.md；docs/15-products/selection.md</Text>
+    <Text style={{ fontSize: 15, color: '#1E4FA8' }}>09 / 10</Text>
+  </Box>
+</Slide>
